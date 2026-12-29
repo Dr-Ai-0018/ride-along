@@ -1,3 +1,4 @@
+import { asideLead, asideX } from './pincer'
 import { CFG, ROAD_HALF, laneX } from './config'
 import { STRETCH } from './stretch'
 import { clamp } from './rng'
@@ -40,6 +41,7 @@ export function makeRival(sim: Sim): Rival {
     itch: 3 + r() * 2 + Math.max(0, 1.5 - sim.day), // 头两天的来得慢半拍
     move: null,
     push: 0,
+    aside: 0,
   }
 }
 
@@ -82,9 +84,12 @@ function attack(sim: Sim, o: Vehicle, r: Rival, dt: number, lead: number) {
     }
     return
   }
+  if (sim.rules.tame || r.aside) return
   r.itch -= dt
   if (r.itch > 0 || r.state !== 'race' || r.stun > 0 || sim.invulnerable > 0 || sim.inTunnel || !sim.merged)
     return
+  // 会包夹的难度里，一次只许一个人动手，免得躲了这个撞那个。
+  if (sim.rules.pincer && sim.vehicles.some((q) => q !== o && !q.fly && q.rival?.move)) return
   const wide = sim.x - o.x,
     wind = 0.62 - Math.min(1, sim.pace / 6) * 0.2
   if (Math.abs(lead) < 3.4 && Math.abs(wide) > 2.1 && Math.abs(wide) < 5.6)
@@ -105,7 +110,7 @@ export function driveRival(sim: Sim, dt: number) {
       enter(sim, lane, R.behind)
       sim.rivalsLeft--
       // 后几天会两个一起来。
-      if (sim.day >= 3 && sim.rivalsLeft > 0 && sim.luck() < 0.45) {
+      if (sim.day >= sim.rules.pairFrom && sim.rivalsLeft > 0 && sim.luck() < sim.rules.pair) {
         enter(sim, lane ? 2 : 1, R.behind + 16)
         sim.rivalsLeft--
       }
@@ -138,14 +143,19 @@ export function driveRival(sim: Sim, dt: number) {
           Math.min(60, block(laneX(l))) -
           Math.abs(laneX(l) - o.x) * 2.2 +
           (l === o.toLane ? 7 : 0) +
-          (hunt && off > 2.2 && off < 5.6 ? 14 : 0)
+          (hunt && off > 2.2 && off < 5.6 ? 14 : 0) -
+          (r.aside ? Math.abs(laneX(l) - asideX(sim, r)) * 5 : 0)
       if (v > score) {
         score = v
         best = l
       }
     }
     const lim = ROAD_HALF - 1.1
-    let step = clamp(laneX(best) - o.x, -8 * dt, 8 * dt)
+    let step = clamp(
+      (r.aside && Math.abs(lead) < 16 && block(asideX(sim, r)) > 14 ? asideX(sim, r) : laneX(best)) - o.x,
+      -8 * dt,
+      8 * dt,
+    )
     if (r.stun > 0) step = 0
     else if (m?.kind === 'side') step = m.wind > 0 ? -m.dir * 0.9 * dt : m.dir * R.lunge * dt
     else if (rear) step = clamp(sim.x - o.x, -3 * dt, 3 * dt)
@@ -196,10 +206,18 @@ export function driveRival(sim: Sim, dt: number) {
               : 0)
     if (r.boosting) pace += R.boost + r.gas * 7
     if ((hunt || m?.kind === 'side') && !rear) pace = clamp(sim.v - lead * 1.6, 24, pace + 9)
+    if (r.aside)
+      pace = clamp(
+        sim.v - (lead - asideLead(sim, o, r)) * 1.6,
+        24,
+        Math.max(pace, sim.v) + (lead < -14 ? 24 : 14),
+      )
+    if (m?.hold && m.wind >= CFG.pincer.lock) m.hold = Math.max(1, sim.v)
+    else if (m?.hold) pace = m.hold // 车速锁死，你刹车他们就冲过头
     if (rear) pace = Math.max(pace, sim.v + 11)
     if (r.stun > 0) pace = Math.min(pace, Math.max(20, sim.v - 12))
     const want = room < 12 ? Math.min(pace, o.v - 10) : pace
-    o.v = Math.max(14, o.v + clamp(want - o.v, -38 * dt, (r.boosting ? 26 : 15) * dt))
+    o.v = Math.max(14, o.v + clamp(want - o.v, -38 * dt, (r.boosting || r.aside ? 26 : 15) * dt))
     // 再快也不会开进前车里。
     let go = o.v * dt
     for (const q of sim.vehicles)

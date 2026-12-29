@@ -113,6 +113,11 @@ export function Debris() {
         burst(34 * k, 1, e.x, z, side)
         if (e.won) burst(10 * k, 0, e.x, z, e.won * side)
       }
+      if (e.type === 'sandwich')
+        for (const side of [-1, 1]) {
+          burst(40 * k, 1, e.x, toZ(e.s), side)
+          burst(12 * k, 0, e.x, toZ(e.s), side)
+        }
       if (e.type === 'tap') burst(12 * k, 1, s.x + e.side * 1.3, 1.6, -e.side * 0.6)
     }
     live.listeners.add(on)

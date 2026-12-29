@@ -99,7 +99,7 @@ export interface Hud {
     hpMax: number
     nitro: number
     boosting: boolean
-    /** 他要动手了：从左、从右、从后面。 */ move: null | 'left' | 'right' | 'back'
+    /** 他要动手了：从左、从右、从后面。 */ move: null | 'left' | 'right' | 'back' | 'both'
   }
 }
 interface State {
@@ -665,7 +665,15 @@ function snapshot() {
               hpMax: r.hpMax,
               nitro: r.nitro,
               boosting: r.boosting,
-              move: !r.move ? null : r.move.kind === 'rear' ? 'back' : r.move.dir > 0 ? 'left' : 'right',
+              move: !r.move
+                ? null
+                : r.move.hold
+                  ? 'both'
+                  : r.move.kind === 'rear'
+                    ? 'back'
+                    : r.move.dir > 0
+                      ? 'left'
+                      : 'right',
               lead: s.s - foe.s,
               left: r.state === 'race' ? Math.max(0, r.finish - s.s) : 0,
               racing: r.state === 'race',
@@ -788,6 +796,14 @@ function react(e: GameEvent) {
       break
     case 'windup':
       popup({ text: e.side ? '他要别你！' : '后面冲过来了！', tone: 'bad', side: e.side })
+      break
+    case 'pincer':
+      popup({ text: '两个人夹过来了，急刹！', tone: 'bad', side: 0 })
+      break
+    case 'sandwich':
+      popup({ text: `他俩撞一起了 +${e.points.toLocaleString('en-US')}`, tone: 'gold', side: 0 })
+      live.shake = Math.max(live.shake, 0.4)
+      freeze(0.18, 0.3)
       break
     case 'clash':
       popup({

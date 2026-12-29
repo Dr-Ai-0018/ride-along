@@ -1,6 +1,6 @@
 import { CFG } from './config'
 
-export type Difficulty = 'easy' | 'normal' | 'hard'
+export type Difficulty = 'kids' | 'easy' | 'normal' | 'hard' | 'extreme' | 'hell'
 
 /** 每一档改什么。普通就是原版，数值直接取自 config.ts。 */
 export interface Rules {
@@ -13,7 +13,13 @@ export interface Rules {
   /** 沙暴比原版快多少，米每秒。 */ storm: number
   /** 被沙暴吞没时补到多少氮气。 */ rescue: number
   /** 喷着氮气撞货车，连击留不留。 */ keep: boolean
-  /** 松手掉到多快；null 是自动巡航。 */ coast: number | null
+  /** 松手掉到多快；null 是自动巡航，0 是一直滑到停。 */ coast: number | null
+  /** 过站修不修一格车。 */ mend: boolean
+  /** 对手只比快慢，不来撞你。 */ tame: boolean
+  /** 每段路多来几个对手。 */ foes: number
+  /** 从第几段起（0 是第一段）会两个一起来，几成机会。 */ pairFrom: number
+  pair: number
+  /** 两个对手会不会配合包夹。 */ pincer: boolean
 }
 
 const normal: Rules = {
@@ -27,8 +33,26 @@ const normal: Rules = {
   rescue: CFG.storm.rescue,
   keep: false,
   coast: null,
+  mend: true,
+  tame: false,
+  foes: 0,
+  pairFrom: 3,
+  pair: 0.45,
+  pincer: false,
 }
 export const DIFFICULTY: Record<Difficulty, Rules> = {
+  kids: {
+    ...normal,
+    name: '幼儿园',
+    how: '车况 6 格，车少，对手不撞你',
+    armor: 6,
+    traffic: 0.6,
+    truck: 0.08,
+    afterglow: 0.8,
+    storm: -8,
+    keep: true,
+    tame: true,
+  },
   easy: {
     ...normal,
     name: '简单',
@@ -44,7 +68,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
   hard: {
     ...normal,
     name: '困难',
-    how: '油门自己踩，松手会掉速；车更多，沙暴更快',
+    how: '车更多，沙暴更快',
     traffic: 1.12,
     truck: 0.2,
     afterglow: 0.25,
@@ -52,7 +76,44 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     rescue: 30,
     coast: 25,
   },
+  extreme: {
+    ...normal,
+    name: '极难',
+    how: '车况 2 格，过站不修车；对手成对来，左右包夹',
+    armor: 2,
+    traffic: 1.16,
+    truck: 0.2,
+    afterglow: 0.15,
+    storm: 3,
+    rescue: 25,
+    coast: 0,
+    mend: false,
+    foes: 1,
+    pairFrom: 0,
+    pair: 0.7,
+    pincer: true,
+  },
+  hell: {
+    ...normal,
+    name: '地狱',
+    how: '车况只有 1 格，过站不修车；车最多，第一段就包夹',
+    armor: 1,
+    traffic: 1.3,
+    truck: 0.25,
+    afterglow: 0,
+    storm: 4,
+    rescue: 20,
+    coast: 0,
+    mend: false,
+    foes: 1,
+    pairFrom: 0,
+    pair: 0.85,
+    pincer: true,
+  },
 }
+/** 油门怎么踩；自动巡航的没有这句。 */
+export const pedalOf = (r: Rules) =>
+  r.coast === null ? '' : r.coast ? '油门自己踩，松手掉速' : '油门自己踩，松手会停'
 export const difficulties = Object.keys(DIFFICULTY) as Difficulty[]
 export const isDifficulty = (x: unknown): x is Difficulty =>
   typeof x === 'string' && Object.hasOwn(DIFFICULTY, x)

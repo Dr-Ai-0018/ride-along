@@ -3,7 +3,7 @@ import { WEATHER } from './game/weather'
 import { LEVELS, QUALITY, frameStats, usePerf } from './perf'
 import { GEARBOX, REST, live, useGame } from './session'
 
-const VERSION = '第十九版'
+const VERSION = '第二十版'
 /** 报错里可能带本机路径和网址，发群里之前去掉。 */
 export const scrubError = (s: string) =>
   s

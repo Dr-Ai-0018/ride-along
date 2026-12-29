@@ -264,7 +264,7 @@ it('难度分开排：老成绩算普通，简单的高分不顶掉普通的最�
     hard = run(3, { score: 300, level: 'hard' }),
     all = [old, easy, hard]
   expect(all.every(validRun)).toBe(true)
-  expect(validRun({ ...old, level: 'hell' })).toBe(false)
+  expect(validRun({ ...old, level: 'nope' })).toBe(false)
   expect(rank(all, 'score', { level: 'normal' }).map((r) => r.run.id)).toEqual(['1'])
   const best = sumUp(all).best
   expect(best).toBe(500)

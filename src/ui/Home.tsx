@@ -116,7 +116,7 @@ export function Tune({ onClose, openKeys }: { onClose: () => void; openKeys: () 
           <Rule k="↑ ↓">
             {DIFFICULTY[level].coast === null
               ? '油门、刹车，太慢会被沙暴追上'
-              : '油门要一直踩，按得越久越深，松手掉速'}
+              : `油门按得越久越深，${DIFFICULTY[level].coast ? '松手掉速' : '松手会一直滑到停'}`}
           </Rule>
         )}
         <Rule k={REST ? '漂移' : keyName(keys.drift)}>进弯打方向时按住漂移，出弯会加速</Rule>

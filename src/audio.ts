@@ -321,6 +321,16 @@ class Sound {
       this.tone(110, 0.45, 0.17, 'sawtooth', 340)
       this.hiss(1900, 2700, 0.35, 0.22, e.side * 0.8)
     }
+    if (e.type === 'pincer')
+      for (const side of [-0.8, 0.8]) {
+        this.tone(110, 0.6, 0.12, 'sawtooth', 380)
+        this.hiss(1900, 2700, 0.45, 0.18, side)
+      }
+    if (e.type === 'sandwich') {
+      this.hiss(3400, 900, 0.4, 0.65)
+      this.tone(170, 0.28, 0.4, 'square', 40)
+      bells(523, [0, 7, 12, 16], 0.05, 0.09)
+    }
     if (e.type === 'clash') {
       this.hiss(3400, 900, 0.32, 0.65)
       this.tone(e.won > 0 ? 190 : 120, 0.22, 0.4, 'square', 44)

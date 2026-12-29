@@ -89,7 +89,9 @@ export const CFG = {
     boost: 15,
     lunge: 9.5,
   },
-  /** 困难档的油门：踩满和松完各要几秒，松手时油车每秒掉多少。 */
+  /** 两个对手配合包夹：亮灯多久再扑、最后多久锁住车速不再跟你、两次隔多久，让他俩互撞给多少。 */
+  pincer: { wind: 1, lock: 0.55, rest: 11, points: 1500, nitro: 25, thin: 0.2 },
+  /** 困难档起的油门：踩满和松完各要几秒，松手时油车每秒掉多少。 */
   pedal: { down: 0.6, up: 0.4, drag: 8 },
   steer: { speed: 13.5, accel: 78, full: 12 },
   car: { halfW: 0.95, halfL: 2.15, armor: 3, invulnerable: 1.6, hitSpeed: 20 },

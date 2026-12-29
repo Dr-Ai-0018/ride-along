@@ -45,7 +45,15 @@ export interface Rival {
   cool: number
   itch: number
   /** 正在动手：先作势 wind 秒，再扑 go 秒。 */
-  move: null | { kind: 'side' | 'rear'; wind: number; go: number; dir: number }
+  move: null | {
+    kind: 'side' | 'rear'
+    wind: number
+    go: number
+    dir: number
+    /** 包夹时锁住的车速。 */ hold?: number
+  }
+  /** 准备包夹时该在你哪一侧；0 是不包夹。 */
+  aside: number
   /** 被撞出去的横向速度。 */
   push: number
 }
@@ -101,6 +109,9 @@ export type GameEvent =
     }
   /** 对手要动手了；side 是从哪边来，0 是后面。 */
   | { type: 'windup'; side: number }
+  /** 两个对手一起夹过来；夹空了他俩互撞。 */
+  | { type: 'pincer' }
+  | { type: 'sandwich'; points: number; x: number; s: number }
   /** 和对手撞上：谁赢，在哪。 */
   | { type: 'clash'; won: 1 | 0 | -1; points: number; x: number; s: number; left: number }
   /** 甩尾扫到旁边的车。 */

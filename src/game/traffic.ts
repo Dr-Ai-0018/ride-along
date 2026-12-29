@@ -56,6 +56,10 @@ function gather(sim: Sim, r: () => number) {
   return 0
 }
 
+/** 会包夹的一对正在追你：前面少放车，他们挤得过来，你也有地方退。 */
+const paired = (sim: Sim) =>
+  sim.rules.pincer && sim.vehicles.filter((o) => o.rival && !o.fly && o.rival.state !== 'done').length > 1
+
 export function spawn(sim: Sim) {
   const T = CFG.traffic
   while (sim.spawnAt < sim.s + T.ahead && sim.spawnAt < sim.dayStart + sim.dayLength - 60) {
@@ -64,7 +68,8 @@ export function spawn(sim: Sim) {
     const perKm =
         (T.base + (T.peak - T.base) * busy + sim.day * T.perDay) *
         STRETCH[sim.stretch].dense *
-        sim.rules.traffic,
+        sim.rules.traffic *
+        (paired(sim) ? CFG.pincer.thin : 1),
       r = sim.rng
     if (!sim.flock) {
       const open = gather(sim, r)

@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
-import { DIFFICULTY, difficulties } from '../src/game/difficulty'
+import { DIFFICULTY } from '../src/game/difficulty'
 import { playBot } from './bot'
 
 it('难度逐档上升，越难每公里也不会多出一大截分', () => {
-  const [easy, normal, hard] = difficulties.map((level) => {
+  const [easy, normal, hard] = (['easy', 'normal', 'hard'] as const).map((level) => {
     const r = Array.from({ length: 30 }, (_, i) =>
         playBot(300 + i, 0.35, true, true, 'drizzle', i % 2 ? 'electric' : 'fuel', level),
       ),

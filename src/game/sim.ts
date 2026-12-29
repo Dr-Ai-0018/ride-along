@@ -22,6 +22,7 @@ import { ROUTE, THEMES, type Theme } from './themes'
 import { shift } from './gearbox'
 import { drive, settleYaw } from './driving'
 import { pullOut, spawn, moveTraffic, type Flock } from './traffic'
+import { pincer } from './pincer'
 import { driveRival } from './rival'
 import { bank } from './scoring'
 import { collide } from './contact'
@@ -136,6 +137,7 @@ export class Sim {
   shiftLock = 0
   rivalAt = 0
   rivalsLeft = 0
+  /** 最早什么时候能再包夹。 */ pincerAt = 0
   merged = true
   // 随机数和各类计时。rng 管路况，luck 管运气。
   rng: Rng
@@ -313,7 +315,8 @@ export class Sim {
     this.quest = this.seated.length
       ? makeQuest(this.seated[Math.floor(this.luck() * this.seated.length)]!, day)
       : null
-    this.rivalsLeft = 1 + (day >= 2 ? 1 : 0) + (day >= 5 ? 1 : 0) + STRETCH[this.stretch].extra
+    this.rivalsLeft =
+      1 + (day >= 2 ? 1 : 0) + (day >= 5 ? 1 : 0) + STRETCH[this.stretch].extra + this.rules.foes
     this.rivalAt = this.dayStart + this.dayLength * (CFG.rival.from + this.luck() * CFG.rival.spread)
     const to = this.themeOf(day)
     if (!roll || day === 0 || this.laid !== day)
@@ -339,7 +342,7 @@ export class Sim {
       this.far = this.s
     }
     if (onRamp) pullOut(this, to === 'city')
-    if (day > 0) this.armor = Math.min(this.armorMax, this.armor + 1)
+    if (day > 0 && this.rules.mend) this.armor = Math.min(this.armorMax, this.armor + 1)
     this.wrecks = this.notes
       .filter((n) => n.day === day)
       .map((n) => ({
@@ -469,6 +472,7 @@ export class Sim {
     if (!preview) this.daylight(before)
     spawn(this)
     driveRival(this, dt)
+    pincer(this)
     moveTraffic(this, dt)
     deliver(this)
     collide(this)

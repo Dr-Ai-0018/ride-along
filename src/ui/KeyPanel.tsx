@@ -1,4 +1,4 @@
-import { DIFFICULTY, difficulties } from '../game/difficulty'
+import { DIFFICULTY, difficulties, pedalOf } from '../game/difficulty'
 import { useEffect, useState } from 'react'
 import { WEATHER, WEATHERS, weatherName } from '../game/weather'
 import { GEARBOX, REST, setLevel, setVehicle, setGearbox, setWeather, useGame } from '../session'
@@ -14,9 +14,8 @@ export function LevelPick() {
         </button>
       ))}
       <span>
-        {REST && DIFFICULTY[level].coast !== null
-          ? '车更多，沙暴更快；触屏上油门自动'
-          : DIFFICULTY[level].how}
+        {DIFFICULTY[level].how}
+        {DIFFICULTY[level].coast !== null && `；${REST ? '触屏上油门自动' : pedalOf(DIFFICULTY[level])}`}
       </span>
     </div>
   )

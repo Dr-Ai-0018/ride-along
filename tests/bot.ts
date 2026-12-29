@@ -32,7 +32,9 @@ export function playBot(
     tx = sim.x,
     boost = false,
     // 看见对手作势，过一个反应时间才应对；side 0 是从后面来。
-    alarm = { at: 1e9, until: -1, side: 0 }
+    alarm = { at: 1e9, until: -1, side: 0 },
+    // 被两个人夹：急刹
+    squeezed = { at: 1e9, until: -1 }
   const pick = () => {
     const o = makeOffers(roster, seated, r)
     if (o.length) seated = seat(seated, o[Math.floor(r() * o.length)]!)
@@ -94,18 +96,21 @@ export function playBot(
           : Math.max(-1, Math.min(1, d * 1.6 - sim.vx * 0.06)),
       // 要自己踩油门时一直踩着，急弯里收着踩，别掉到太慢
       throttle:
-        sim.rules.coast === null
-          ? sim.storm < 120 && !sim.nextTurn?.sharp
-            ? 1
-            : 0
-          : !sim.nextTurn?.sharp || sim.v < CFG.speed.cruise
-            ? 1
-            : 0,
-      boost,
+        sim.time > squeezed.at && sim.time < squeezed.until
+          ? -1
+          : sim.rules.coast === null
+            ? sim.storm < 120 && !sim.nextTurn?.sharp
+              ? 1
+              : 0
+            : !sim.nextTurn?.sharp || sim.v < CFG.speed.cruise
+              ? 1
+              : 0,
+      boost: boost && sim.time > squeezed.until,
     })
     for (const e of sim.drain()) {
       if (e.type === 'windup')
         alarm = { at: sim.time + react * (0.7 + r() * 0.6), until: sim.time + 1.25, side: e.side }
+      if (e.type === 'pincer') squeezed = { at: sim.time + react * (0.7 + r() * 0.6), until: sim.time + 1.5 }
       if (e.type === 'dayEnd') {
         days++
         if (++day >= CFG.day.count) return { sim, days }

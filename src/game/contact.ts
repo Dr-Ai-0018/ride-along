@@ -111,7 +111,7 @@ function sweep(sim: Sim, o: Vehicle, deep: number) {
   }
 }
 
-function launch(sim: Sim, o: Vehicle) {
+export function launch(sim: Sim, o: Vehicle) {
   const side = Math.sign(o.x - sim.x) || 1
   o.fly = {
     vx: side * (5 + sim.rng() * 6),
@@ -160,7 +160,7 @@ function clash(sim: Sim, o: Vehicle, r: Rival) {
     const his = o.v + Math.max(0, r.move?.wind ? 0 : r.move?.kind === 'side' ? C.lunge : 0) * C.side,
       mine = sim.v + Math.max(0, sim.vx * dir) * C.side,
       diff = mine - his,
-      won = diff > C.even ? 1 : diff < -C.even ? -1 : 0
+      won = diff > C.even ? 1 : diff < -C.even && !sim.rules.tame ? -1 : 0
     r.move = null
     r.itch = 2.2 + sim.luck() * 1.5
     let points = 0
