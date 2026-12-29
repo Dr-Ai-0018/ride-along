@@ -1,0 +1,130 @@
+/* 触屏：避开刘海和手势条；横屏时左右手各管一边，仪表放中间和右手上方。 */
+@media (pointer: coarse) {
+  .touch {
+    position: absolute;
+    inset: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    pointer-events: none;
+  }
+  .touch button {
+    pointer-events: auto;
+  }
+  .score,
+  .seats,
+  .stop {
+    margin-left: env(safe-area-inset-left);
+  }
+  .pause,
+  .dial,
+  .quest,
+  .hud ~ .sound {
+    margin-right: env(safe-area-inset-right);
+  }
+  .stop .note,
+  .row .rekey {
+    display: none;
+  }
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* 暂停时收起仪表和按键，免得和菜单叠字 */
+  .hud:has(~ .sheet) {
+    visibility: hidden;
+  }
+  .sheet .row {
+    flex-wrap: wrap;
+    gap: 8px 22px;
+  }
+  .gauge {
+    margin-bottom: env(safe-area-inset-bottom);
+  }
+  .sheet,
+  .home {
+    padding-left: max(22px, env(safe-area-inset-left));
+    padding-right: max(22px, env(safe-area-inset-right));
+  }
+}
+@media (pointer: coarse) and (max-height: 560px) and (min-width: 561px) {
+  .gauge {
+    left: calc(154px + env(safe-area-inset-left));
+    right: calc(220px + env(safe-area-inset-right));
+    bottom: 12px;
+    width: auto;
+    transform: none;
+  }
+  .dial {
+    width: 128px;
+    right: 14px;
+    top: auto;
+    bottom: 92px;
+  }
+  .dial .gear {
+    font-size: 34px;
+    top: 27%;
+  }
+  .dial .speed {
+    top: 59%;
+  }
+  .dial .speed b {
+    font-size: 24px;
+  }
+  .dial .speed small,
+  .dial ul,
+  .dial .tip {
+    display: none;
+  }
+  .dial text {
+    font-size: 19px;
+  }
+  .touch .eye {
+    right: 153px;
+    bottom: 96px !important;
+  }
+  .seats {
+    left: 20px;
+    top: auto;
+    bottom: 96px;
+  }
+  .station .lead {
+    display: none;
+  }
+  .stop {
+    left: 20px;
+    top: 10px;
+    width: 250px;
+    gap: 0;
+  }
+  .stop h2 {
+    font-size: 16px;
+  }
+  .stop h2 b {
+    font-size: 19px;
+  }
+  .stop .forecast {
+    margin: 0 0 3px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .stop .pickrow {
+    grid-template-columns: 1fr;
+    padding: 4px 0;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .stop .pickrow span {
+    grid-column: 1;
+  }
+  .stop .pickrow strong,
+  .stop .pickrow em {
+    font-size: 14px;
+  }
+  .hud:has(.stop) .score {
+    visibility: hidden;
+  }
+}
+/* 竖屏选人时，表盘和小目标让位 */
+@media (pointer: coarse) and (max-width: 560px) {
+  .hud:has(.stop) .dial,
+  .hud:has(.stop) .quest {
+    visibility: hidden;
+  }
+}

@@ -1,0 +1,98 @@
+/* 连击：越往后越重，但都不超过一秒，也不挡前路 */
+.streak {
+  width: 170px;
+}
+.streak > b {
+  display: inline-block;
+  transform-origin: 0 80%;
+  transition: font-size 0.25s;
+}
+.streak > b.beat {
+  animation: beat 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.streak em {
+  margin-left: 8px;
+  font-style: normal;
+  color: var(--tier);
+}
+@keyframes beat {
+  from {
+    transform: scale(1.32);
+    filter: brightness(1.8);
+  }
+}
+/* 整十连：数字从车顶冒出来，往上散掉 */
+.mark {
+  position: absolute;
+  left: var(--cx, 50vw);
+  top: calc(var(--cy, 60vh) - 118px);
+  line-height: 1;
+  color: var(--tier);
+  text-shadow: 0 2px 14px #05080dcc;
+  animation: mark 0.8s cubic-bezier(0.15, 0.9, 0.25, 1) forwards;
+}
+@keyframes mark {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.9);
+  }
+  16% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -6px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -26px);
+  }
+}
+/* 封神往上：字更大，两侧拉出一道光 */
+.banner.t5,
+.banner.t6,
+.banner.t7 {
+  font-size: clamp(46px, 7vw, 92px);
+}
+.banner.t6,
+.banner.t7 {
+  text-shadow: 0 0 26px var(--tier);
+}
+.banner.t6::after,
+.banner.t7::after {
+  content: '';
+  display: block;
+  height: 2px;
+  margin-top: 12px;
+  background: linear-gradient(90deg, transparent 12%, var(--tier) 50%, transparent 88%);
+  animation: streakline 0.9s cubic-bezier(0.15, 0.9, 0.25, 1) forwards;
+}
+@keyframes streakline {
+  from {
+    transform: scaleX(0);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .streak > b.beat,
+  .mark,
+  .banner::after {
+    animation: none !important;
+  }
+}
+
+/* 封神横幅出来时，新手提示让到它下面 */
+.coach.under {
+  top: 46%;
+}
+@media (max-width: 760px) {
+  .coach.under {
+    top: 56%;
+  }
+}

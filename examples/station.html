@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>演示用量站</title>
+    <style>
+      body {
+        max-width: 560px;
+        margin: 12vh auto;
+        padding: 0 20px;
+        font: 16px/1.7 sans-serif;
+      }
+      button {
+        font: inherit;
+        padding: 8px 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>演示用量站</h1>
+    <p>这里的人和用量都是虚构的。先运行 pnpm dev，再点按钮，游戏会在新标签里用这份数据开局。</p>
+    <button id="go">去开车</button>
+    <button id="ask">小满刚发了一次请求</button>
+    <script type="module">
+      import { myWeek, openRoad, personOf } from '/src/bridge/station.ts'
+
+      // 和 New API 的 /api/data/self 同样的字段。peak 是这个人最常用的钟点
+      const rows = (peak, much) => {
+        const list = [],
+          now = new Date()
+        for (let day = 1; day <= 7; day++)
+          for (let h = 0; h < 24; h++) {
+            const far = Math.min(Math.abs(h - peak), 24 - Math.abs(h - peak)),
+              count = Math.round(much * Math.exp((-far * far) / 8) * (1 + (day % 3) * 0.3))
+            if (!count) continue
+            const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day, h)
+            list.push({ created_at: at / 1000, model_name: 'demo', count, quota: count * 100 })
+          }
+        return list
+      }
+      let road
+      document.querySelector('#go').onclick = () => {
+        const week = myWeek({ id: 1, name: '我' }, async () => rows(22, 20)).then((w) => ({
+          ...w,
+          friends: [personOf('2', '小满', rows(2, 30)), personOf('3', '老陈', rows(9, 12))],
+        }))
+        road = openRoad('/', week)
+      }
+      document.querySelector('#ask').onclick = () => road?.request('2')
+    </script>
+  </body>
+</html>

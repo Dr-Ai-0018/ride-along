@@ -1,0 +1,137 @@
+.still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+/* 首页不盖左半屏，只压暗下沿，风景留给车和天 */
+.shade.low {
+  background:
+    linear-gradient(0deg, #05080df2 0, #05080da8 26%, #05080d00 62%),
+    linear-gradient(90deg, #05080d8c 0, #05080d00 55%);
+}
+.home {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 0 max(28px, 5vw) max(24px, 4vh);
+  overflow: auto;
+  animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.home h1 {
+  font-size: clamp(60px, 11.5vw, 178px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin-left: -0.04em;
+  text-shadow: 0 4px 40px #05080d66;
+}
+.home .hook {
+  margin-top: 18px;
+  font-size: clamp(16px, 1.6vw, 22px);
+  text-shadow: 0 1px 12px #05080dcc;
+}
+.home .go {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  margin-top: 30px;
+}
+.home .primary {
+  font-size: 24px;
+  padding: 17px 58px;
+}
+.home .daily {
+  display: grid;
+  line-height: 1.4;
+}
+.home .daily b {
+  font-size: 18px;
+  text-decoration: underline;
+  text-decoration-color: #ffffff59;
+  text-underline-offset: 6px;
+}
+.home .daily:hover b {
+  text-decoration-color: var(--warm);
+}
+.home .daily span {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.home .first {
+  margin-top: 26px;
+  color: var(--ink2);
+}
+.home .first b {
+  color: var(--ink);
+  font-size: 19px;
+}
+.home .first kbd {
+  margin: 0 4px 0 0;
+  color: var(--ink);
+}
+.home nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 34px;
+  width: 100%;
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.home nav button {
+  padding: 8px 0;
+  font-size: 16px;
+}
+.home nav button:hover {
+  color: var(--warm);
+}
+.home nav i {
+  font-style: normal;
+  font-size: 13px;
+  color: var(--ink3);
+}
+.home .credit {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.home .credit a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.tune .keys {
+  margin-top: 26px;
+}
+@media (max-width: 760px) {
+  .home .first {
+    font-size: 13px;
+  }
+  .home .go {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .home nav {
+    gap: 4px 24px;
+  }
+}
+@media (max-height: 560px) {
+  .home h1 {
+    font-size: 54px;
+  }
+  .home .hook,
+  .home .go,
+  .home .first,
+  .home nav {
+    margin-top: 12px;
+  }
+  .home .credit {
+    display: none;
+  }
+}

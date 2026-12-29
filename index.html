@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#070a10" />
+    <!-- 部署时填：用量站的网址。空着就是试玩版，用虚构数据 -->
+    <meta name="road-station" content="" />
+    <!-- 首页“源码”链接。改过代码再给别人用时，换成你那份代码的公开地址 -->
+    <meta name="road-source" content="https://github.com/Dr-Ai-0018/ride-along" />
+    <title>捎我一程</title>
+  </head>
+  <body>
+    <div id="root">
+      <!-- 脚本到了 React 会整个换掉 -->
+      <div
+        style="
+          position: fixed;
+          inset: 0;
+          display: grid;
+          place-content: center;
+          background: #070a10;
+          color: #f1f4f9;
+          font: 700 clamp(44px, 9vw, 110px) / 1.2 sans-serif;
+          text-align: center;
+        "
+      >
+        捎我一程
+        <span style="font: 400 15px/2 sans-serif; color: #b3bccb">加载中，约 10 MB，第一次会慢一点</span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

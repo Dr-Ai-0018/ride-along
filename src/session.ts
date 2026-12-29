@@ -1,0 +1,935 @@
+import { useRecords } from './records'
+import {
+  placement,
+  completed,
+  dailySeed,
+  dayKey,
+  takeHome,
+  type Career,
+  type Road,
+  type RunRecord,
+} from './game/stats'
+export type { Career } from './game/stats'
+import { create } from 'zustand'
+import { promoted } from './game/feats'
+import { clockText } from './game/daylight'
+import { CFG, type Gearbox, type VehicleType } from './game/config'
+import { makeOffers, seat, type Offer, type Passenger, type Quest } from './game/passengers'
+import { makeRng } from './game/rng'
+import { Sim } from './game/sim'
+import { THEMES, planRoute } from './game/themes'
+import { planStretch, type Stretch } from './game/stretch'
+import { sandNear } from './game/storm'
+import { tagOf } from './game/rival'
+import type { GameEvent, Input, WreckNote } from './game/types'
+import { assignHabits, demoUsage, type Member, type Usage } from './game/usage'
+import { WEATHER, forecast, weatherName, turnTo, type Weather, type WeatherPick } from './game/weather'
+
+export type Phase = 'menu' | 'wall' | 'pick' | 'run' | 'station' | 'over'
+export interface Popup {
+  id: number
+  text: string
+  tone: 'near' | 'smash' | 'bad' | 'friend' | 'gold' | 'thread' | 'bank'
+  side: number
+  color?: string
+}
+export interface Result {
+  rank: number
+  improvements: string[]
+  medals: ReturnType<typeof promoted>
+  saved: boolean
+  kept: number
+  raw: number
+  reason: 'crash' | 'storm' | 'exit' | 'clear'
+  sawSunrise: boolean
+  days: number
+  near: number
+  smashed: number
+  combo: number
+  best: number
+  record: boolean
+  /** 这把最值钱的一下。 */ top: { text: string; points: number } | null
+  /** 停在哪。 */ where: string
+  /** 比上一把多多少；第一把没有。 */ ahead: number | null
+  beaten: number
+}
+export interface Hud {
+  score: number
+  turn: { dir: number; sharp: boolean; away: number } | null
+  drifting: boolean
+  combo: number
+  comboLeft: number
+  comboSpan: number
+  nitro: number
+  boosting: boolean
+  armor: number
+  armorMax: number
+  storm: number
+  progress: number
+  clock: number
+  hour: number
+  night: boolean
+  stake: number
+  speed: number
+  cans: number
+  tier: number
+  heat: number
+  pot: number
+  quest: Quest | null
+  power: number
+  charge: number
+  launchReady: boolean
+  handbrake: boolean
+  gear: number
+  rpm: number
+  /** 沙有多近，0 到 1；engulf 是被吞了多深。 */ sand: number
+  engulf: number
+  /** 离收费站还有多少米。 */ gate: number
+  duel: null | {
+    name: string
+    color: string
+    tag: string
+    lead: number
+    left: number
+    racing: boolean
+    hp: number
+    hpMax: number
+    nitro: number
+    boosting: boolean
+    /** 他要动手了：从左、从右、从后面。 */ move: null | 'left' | 'right' | 'back'
+  }
+}
+interface State {
+  road: Road
+  /** 用的是站点递来的真实用量。 */ real: boolean
+  phase: Phase
+  paused: boolean
+  ready: boolean
+  muted: boolean
+  vehicle: VehicleType
+  gearbox: Gearbox
+  view: View
+  day: number
+  hud: Hud
+  popups: Popup[]
+  route: { weather: [Weather, Weather]; stretch: Stretch }[]
+  sunrise: { id: number; points: number } | null
+  banner: { id: number; tier: number } | null
+  /** 刚到的整十连，车顶闪一下。 */ mark: { id: number; combo: number } | null
+  seated: Passenger[]
+  offers: Offer[]
+  /** 还没到站就选好的：选了谁，或者下高速。 */ choice: Offer | 'exit' | null
+  career: Career
+  result: Result | null
+  best: number
+  weather: WeatherPick
+  sky: Weather
+}
+const HUD0: Hud = {
+  score: 0,
+  turn: null,
+  drifting: false,
+  combo: 0,
+  comboLeft: 0,
+  comboSpan: CFG.combo.window,
+  nitro: 45,
+  boosting: false,
+  armor: 3,
+  armorMax: 3,
+  storm: 150,
+  progress: 0,
+  clock: 0,
+  hour: 0,
+  night: true,
+  stake: 1,
+  speed: 0,
+  cans: CFG.cans.perDay,
+  tier: 0,
+  heat: 0,
+  pot: 0,
+  quest: null,
+  power: 0,
+  charge: 0,
+  launchReady: false,
+  handbrake: false,
+  gear: 1,
+  rpm: 0,
+  sand: 0,
+  engulf: 0,
+  gate: 9999,
+  duel: null,
+}
+/** 视角：车后、车内、车头。 */
+export type View = 'chase' | 'cabin' | 'hood'
+const VIEWS: View[] = ['chase', 'cabin', 'hood'],
+  VIEW_NAME = { chase: '车后视角', cabin: '车内视角', hood: '车头视角' }
+/** 连击分档的颜色，画面、界面共用。 */
+export const TIER_COLOR = [
+  '#6fd3ff',
+  '#6fd3ff',
+  '#ffb765',
+  '#ff8a3d',
+  '#ff5638',
+  '#ff3d8b',
+  '#c77dff',
+  '#fff0c2',
+]
+
+// 存不了（隐私模式、禁用存储）就当没有记录，不影响玩。
+const load = <T>(k: string, d: T): T => {
+  try {
+    // 存坏了、类型对不上也当没有。
+    const v = JSON.parse(localStorage.getItem(k) ?? '') as T
+    return d !== null && typeof v !== typeof d ? d : v
+  } catch {
+    return d
+  }
+}
+const save = (k: string, v: unknown) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v))
+  } catch {
+    /* 同上 */
+  }
+}
+
+const seats = (u: Usage): Passenger[] => {
+  const habits = assignHabits(u.friends)
+  return u.friends.map(({ id, name, color, note }) => ({
+    member: { id, name, color, note },
+    habit: habits.get(id)!,
+    level: 1,
+  }))
+}
+/** 今日之路人人一样，一直用这份固定的数据和乘客，不受各站真实用量影响。 */
+const FIXED = demoUsage(),
+  fixedRoster = seats(FIXED)
+export let usage: Usage = FIXED
+export let roster: Passenger[] = fixedRoster
+let waiting: Usage | null = null
+/** 换上站点递来的真实用量。开着车时先放着，回首页再换。 */
+export function adopt(u: Usage) {
+  if (get().phase !== 'menu') {
+    waiting = u
+    return
+  }
+  waiting = null
+  usage = u
+  roster = seats(u)
+  live.sim = newRoad()
+  scenic()
+  set({ real: !!u.real })
+}
+const today = new Date(),
+  dice = () => (Math.random() * 1e6) | 0
+/** 自由模式每一把都是一条新路：弯、车流、场景顺序、路边的楼和树全部重来。 */
+const newRoad = (notes: WreckNote[] = [], seed = dice(), luck = dice(), data = usage) => {
+  const s = new Sim(data, seed, notes, luck)
+  s.route = planRoute(seed, CFG.day.count)
+  s.stretches = planStretch(seed, s.route)
+  return s
+}
+const FRIEND_WRECKS: WreckNote[] = [
+  { day: 0, at: 0.62, x: 3.4, name: '小舟', words: '我以为他会让我' },
+  { day: 1, at: 0.4, x: -4.6, name: '周野', words: '卡车是真的硬' },
+  { day: 2, at: 0.7, x: 1.2, name: '阿北', words: '早知道下高速了' },
+  { day: 4, at: 0.35, x: -1.5, name: '南风', words: '撞这儿了，分给你' },
+]
+const mine = () => load<WreckNote | null>('nc:wreck', null)
+
+let runDay = ''
+function todayRoad() {
+  const seed = dailySeed(runDay)
+  const s = newRoad(FRIEND_WRECKS, seed, seed, FIXED)
+  s.weatherPick = 'auto'
+  s.vehicle = get().vehicle
+  return s
+}
+const savedGearbox = load<string>('nc:gearbox', 'auto')
+export const useGame = create<State>(() => ({
+  road: 'free',
+  real: false,
+  phase: 'menu',
+  paused: false,
+  ready: false,
+  muted: load('nc:muted', false),
+  vehicle: load<string>('nc:vehicle', 'fuel') === 'electric' ? 'electric' : 'fuel',
+  gearbox: savedGearbox === 'manual' || savedGearbox === 'semi' ? savedGearbox : 'auto',
+  weather: load<WeatherPick>('nc:weather', 'auto'),
+  /** 此刻头顶的天气。 */ sky: 'drizzle',
+  view: load<View>('nc:view', 'chase'),
+  day: 0,
+  hud: HUD0,
+  popups: [],
+  route: [],
+  sunrise: null,
+  banner: null,
+  mark: null,
+  seated: [],
+  offers: [],
+  choice: null,
+  career: useRecords.getState().career,
+  result: null,
+  best: useRecords.getState().best,
+}))
+const set = useGame.setState,
+  get = useGame.getState
+useRecords.subscribe(({ best, career }) => set({ best, career }))
+
+/** 画面每帧直接读 sim，不经过 React；React 只拿低频快照。 */
+export const live = {
+  sim: newRoad(),
+  input: { steer: 0, throttle: 0, boost: false, clutch: false, handbrake: false, drift: false } as Input,
+  slow: 0,
+  slowTo: 0.25,
+  seated: [] as Passenger[],
+  preview: null as Offer | null,
+  shake: 0,
+  flash: 0,
+  /** 打过几次雷，声音按它响。 */ thunder: 0,
+  flame: '#6fd3ff',
+  delivery: null as null | { color: string; t: number; x: number },
+  listeners: new Set<(e: GameEvent) => void>(),
+  /** 换路前留住上一帧，由画面挂上来。 */ still: null as null | (() => void),
+  /** 首页和大屏天上的钟点，自己往前走；从日出前开始。 */ show: 5.6,
+  /** 大屏走到这周第几天、用哪个机位。 */ wall: { day: 0, shot: 0 },
+}
+const newLog = () => ({
+  top: null as Result['top'],
+  meters: 0,
+  seconds: 0,
+  topSpeed: 0,
+  threads: 0,
+  drifts: 0,
+  escapes: 0,
+  hits: 0,
+  /** 这一段撞没撞、连着几段没撞、最多连着几段。 */ dirty: false,
+  streak: 0,
+  clean: 0,
+  asked: -1,
+})
+let log = newLog()
+/** 手机没有油门键，默认一直踩着，刹车时才松。 */
+const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+export const REST = TOUCH ? 1 : 0
+export const letGo = () =>
+  Object.assign(live.input, {
+    steer: 0,
+    throttle: REST,
+    boost: false,
+    clutch: false,
+    handbrake: false,
+    drift: false,
+  })
+let pickRng = makeRng(dice()),
+  popupId = 0,
+  hudAt = 0,
+  attractDay = 0
+const fit = (s: Sim) => {
+  s.vehicle = get().vehicle
+  s.weatherPick = Object.hasOwn(WEATHER, get().weather) ? get().weather : 'auto'
+  s.startDay(0)
+  set({ sky: s.weather })
+}
+/** 首页和大屏的路：先上大桥看海，天是晴的。 */
+const scenic = () => {
+  const s = live.sim
+  if (s.route[0] !== 'bridge') s.route = ['bridge', ...s.route.filter((_, i) => i < CFG.day.count - 1)]
+  fit(s)
+  if (get().weather === 'auto') turnTo(s, 'clear', true)
+}
+scenic()
+
+export const DAY_NAME = (d: number) => {
+  const t = new Date(today)
+  t.setDate(t.getDate() - 7 + d)
+  return '周' + '日一二三四五六'[t.getDay()]
+}
+
+function popup(p: Omit<Popup, 'id'>) {
+  const id = ++popupId
+  set({ popups: [...get().popups.slice(-5), { ...p, id }] })
+  setTimeout(() => set({ popups: get().popups.filter((x) => x.id !== id) }), p.tone === 'friend' ? 2600 : 900)
+}
+export function startRun(road: Road = 'free') {
+  runDay = dayKey(new Date())
+  const daily = road === 'daily'
+  const old = daily ? null : mine(),
+    notes = [...FRIEND_WRECKS, ...(old ? [{ ...old, mine: true }] : [])]
+  live.still?.()
+  live.sim = daily ? todayRoad() : newRoad(notes)
+  if (daily) live.sim.startDay(0)
+  else fit(live.sim)
+  live.flame = '#6fd3ff'
+  live.delivery = null
+  live.seated = []
+  live.preview = null
+  live.slow = live.shake = live.flash = 0
+  letGo()
+  pickRng = makeRng(daily ? live.sim.seed : dice())
+  set({
+    road,
+    sky: live.sim.weather,
+    phase: 'pick',
+    paused: false,
+    day: 0,
+    seated: [],
+    result: null,
+    popups: [],
+    route: Array.from({ length: CFG.day.count }, (_, day) => ({
+      weather: forecast(live.sim, day),
+      stretch: live.sim.stretches[day] ?? 'mixed',
+    })),
+    sunrise: null,
+    banner: null,
+    mark: null,
+    choice: null,
+    hud: HUD0,
+    offers: makeOffers(daily ? fixedRoster : roster, [], pickRng),
+  })
+}
+/** 打开页面后的第一把从匝道起步，之后都接着往前开，不再从零加速。 */
+let ramped = false
+export function choose(o: Offer | null) {
+  const { phase, choice } = get()
+  // 还没到站：先记下，过站时自动生效；再点一次同一个是取消。
+  if (phase === 'run' && o && get().offers.includes(o)) {
+    set({ choice: choice === o ? null : o })
+    live.preview = choice === o ? null : o
+    return
+  }
+  if (phase !== 'pick' && phase !== 'station') return
+  enterDay(o)
+}
+function enterDay(o: Offer | null) {
+  const { phase, seated, day } = get()
+  const next = o ? seat(seated, o) : seated,
+    d = phase === 'pick' ? 0 : day + 1
+  live.seated = next
+  live.preview = null
+  if (phase === 'pick') live.still?.()
+  // 选人背景也在跑模拟，今日之路从干净的起点发车。
+  const daily = get().road === 'daily'
+  if (daily && phase === 'pick') live.sim = todayRoad()
+  live.sim.setPassengers(next)
+  if (phase === 'pick') {
+    live.sim.fresh()
+    log = newLog()
+  }
+  live.sim.gearbox = get().gearbox
+  live.sim.startDay(d, d === 0 && (daily || !ramped) ? true : 'roll')
+  ramped = true
+  if (phase === 'pick') letGo()
+  set({ sky: live.sim.weather, phase: 'run', seated: next, day: d, offers: [], choice: null, paused: false })
+  snapshot()
+}
+function finish(reason: Result['reason']) {
+  const s = live.sim,
+    raw = Math.round(s.score),
+    kept = takeHome(raw, reason),
+    days = completed(s.day, reason)
+  const { road, career: c, best: previous } = get()
+  const run: RunRecord = {
+    v: 1,
+    id: globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + dice(),
+    at: Date.now(),
+    seed: s.seed,
+    road,
+    dayKey: runDay,
+    vehicle: s.vehicle,
+    gearbox: s.gearbox,
+    weather: s.weatherPick,
+    reason,
+    score: kept,
+    raw,
+    stretches: days,
+    km: Math.max(0, log.meters / 1000),
+    seconds: log.seconds,
+    topSpeed: log.topSpeed,
+    near: s.near,
+    threads: log.threads,
+    smashed: s.smashed,
+    beaten: s.beaten,
+    escapes: log.escapes,
+    drifts: log.drifts,
+    combo: s.bestCombo,
+    hits: log.hits,
+    clean: log.clean,
+    sunrise: s.sawSunrise,
+    passengers: get().seated.map((p) => p.member.id),
+    best: log.top,
+  }
+  const { runs, add, medals: before } = useRecords.getState()
+  const { rank, record, improvements } = placement(run, runs, previous, c.far)
+  add(run)
+  const { best, saved, medals: after } = useRecords.getState()
+  if (reason === 'crash' || reason === 'storm')
+    save('nc:wreck', {
+      day: s.day,
+      at: s.progress,
+      x: s.x,
+      name: '上一把的你',
+      words: reason === 'storm' ? '沙暴比我快' : '就差一点点',
+    })
+  set({
+    phase: 'over',
+    offers: [],
+    choice: null,
+    result: {
+      rank,
+      improvements,
+      medals: promoted(before, after),
+      saved,
+      kept,
+      raw,
+      reason,
+      days,
+      near: s.near,
+      smashed: s.smashed,
+      combo: s.bestCombo,
+      best,
+      record,
+      top: log.top,
+      sawSunrise: s.sawSunrise,
+      where: `第 ${s.day + 1} 段 ${clockText(s.clock)} 的${THEMES[s.themeHere].name}`,
+      ahead: c.last === null ? null : kept - c.last,
+      beaten: s.beaten,
+    },
+  })
+}
+export function leaveWords(words: string) {
+  const w = mine()
+  if (w && words.trim()) save('nc:wreck', { ...w, words: words.trim().slice(0, 24) })
+}
+export const exitHighway = () => {
+  if (get().phase === 'station') finish('exit')
+  else if (get().phase === 'run' && get().offers.length)
+    set({ choice: get().choice === 'exit' ? null : 'exit' })
+}
+export const togglePause = () => {
+  if (get().phase === 'run') {
+    live.input.boost = false
+    set({ paused: !get().paused })
+  }
+}
+export const showWall = () => {
+  live.still?.()
+  live.wall = { day: 0, shot: 0 }
+  set({ phase: 'wall' })
+}
+export const toMenu = () => {
+  live.still?.()
+  // 从大屏回来路没变，接着开
+  if (get().phase !== 'wall') {
+    live.sim = newRoad()
+    scenic()
+    live.show = 5.6
+  }
+  live.seated = []
+  live.preview = null
+  set({ road: 'free', phase: 'menu', hud: HUD0, paused: false, result: null, offers: [], choice: null })
+  if (waiting) adopt(waiting)
+}
+export const setVehicle = (vehicle: VehicleType) => {
+  save('nc:vehicle', vehicle)
+  live.sim.vehicle = vehicle
+  set({ vehicle })
+}
+
+/** 自动挡和手动挡随时可换，开着车也行。 */
+export const GEARBOX: { id: Gearbox; name: string; how: string }[] = [
+  { id: 'auto', name: '自动挡', how: '油门一路加到最高挡；刹停后继续按住就倒车' },
+  { id: 'semi', name: '手自一体', how: '自己升降挡，不用踩离合；转速到绿区再升有奖励' },
+  { id: 'manual', name: '手动挡', how: '踩住离合再升降挡；空挡和倒挡也要自己挂' },
+]
+export const setGearbox = (gearbox: Gearbox) => {
+  save('nc:gearbox', gearbox)
+  live.sim.gearbox = gearbox
+  set({ gearbox })
+}
+/** 首页点哪种天气，背景里立刻就是哪种。 */
+export const setWeather = (weather: WeatherPick) => {
+  save('nc:weather', weather)
+  const s = live.sim
+  if (get().road === 'daily') {
+    set({ weather })
+    return
+  }
+  s.weatherPick = weather
+  turnTo(s, forecast(s, s.day)[0], true)
+  set({ weather, sky: s.weather })
+}
+export const nextView = () => {
+  const view = VIEWS[(VIEWS.indexOf(get().view) + 1) % VIEWS.length]!
+  save('nc:view', view)
+  set({ view })
+  popup({ text: VIEW_NAME[view], tone: 'friend', side: 0 })
+}
+export const toggleMute = () => {
+  const muted = !get().muted
+  save('nc:muted', muted)
+  set({ muted })
+}
+/** 试玩用：假装某个朋友刚发了一次请求。 */
+export function simulateRequest(m: Member) {
+  if (get().road === 'free' && get().phase === 'run' && !get().paused) {
+    live.sim.liveRequest(m)
+    popup({ text: `${m.name} 刚发了请求，正在追上来`, tone: 'friend', side: 0, color: m.color })
+  }
+}
+
+function snapshot() {
+  const s = live.sim,
+    foe = s.vehicles
+      .filter((v) => v.rival && v.rival.state !== 'done' && !v.fly)
+      .sort((a, b) => Math.abs(a.s - s.s) - Math.abs(b.s - s.s))[0],
+    r = foe?.rival
+  set({
+    hud: {
+      score: Math.round(s.score),
+      combo: s.combo,
+      comboLeft: s.comboLeft,
+      comboSpan: s.comboSpan,
+      nitro: s.nitro,
+      boosting: s.boosting,
+      armor: s.armor,
+      armorMax: s.armorMax,
+      storm: s.storm,
+      progress: s.progress,
+      clock: s.clock,
+      hour: s.hour,
+      night: s.isNight,
+      stake: s.stake,
+      speed: Math.abs(s.v) * 3.6,
+      cans: s.cansRemaining,
+      tier: s.tier,
+      heat: s.heat,
+      pot: Math.round(s.potValue),
+      quest: s.quest && { ...s.quest },
+      turn: s.nextTurn,
+      drifting: s.drift !== 0,
+      power: s.power,
+      charge: s.charge,
+      launchReady: s.launchReady,
+      handbrake: s.handbrake,
+      gear: s.gear,
+      rpm: s.rpm,
+      sand: sandNear(s),
+      engulf: s.engulf,
+      gate: s.dayStart + s.dayLength - s.s,
+      duel:
+        foe && r
+          ? {
+              name: r.name,
+              color: r.color,
+              tag: tagOf(r),
+              hp: r.hp,
+              hpMax: r.hpMax,
+              nitro: r.nitro,
+              boosting: r.boosting,
+              move: !r.move ? null : r.move.kind === 'rear' ? 'back' : r.move.dir > 0 ? 'left' : 'right',
+              lead: s.s - foe.s,
+              left: r.state === 'race' ? Math.max(0, r.finish - s.s) : 0,
+              racing: r.state === 'race',
+            }
+          : null,
+    },
+  })
+}
+/** 顿帧：只会加长，不会被更弱的事件打断。 */
+function freeze(sec: number, to: number) {
+  if (sec > live.slow) {
+    live.slow = sec
+    live.slowTo = to
+  }
+}
+const WORTH: Partial<Record<GameEvent['type'], string>> = {
+  sunrise: '看见日出',
+  near: '擦身而过',
+  smash: '撞飞一辆',
+  thread: '穿针',
+  drift: '一次漂移',
+  bank: '连击入账',
+  quest: '完成乘客的心愿',
+  rival: '赢下对手',
+  escape: '冲出沙暴',
+  clash: '撞赢对手',
+}
+function react(e: GameEvent) {
+  for (const f of live.listeners) f(e)
+  if ('points' in e && WORTH[e.type] && e.points > (log.top?.points ?? 0))
+    log.top = {
+      text:
+        e.type === 'bank'
+          ? `${e.combo} 连击入账`
+          : (e.type === 'near' || e.type === 'smash') && e.gold
+            ? '金色出租车'
+            : e.type === 'rival' && e.stage === 'ko'
+              ? `把 ${e.name} 撞下去`
+              : WORTH[e.type]!,
+      points: e.points,
+    }
+  switch (e.type) {
+    case 'sunrise': {
+      const id = ++popupId
+      set({ sunrise: { id, points: e.points } })
+      setTimeout(() => {
+        if (get().sunrise?.id === id) set({ sunrise: null })
+      }, 2400)
+      break
+    }
+    case 'golden':
+      popup({ text: '金色时刻，得分 ×1.3', tone: 'gold', side: 0 })
+      break
+    case 'near':
+      popup({
+        text: `${e.gold ? '出租车 ' : e.close ? '贴脸 ' : ''}+${e.points}`,
+        tone: e.gold ? 'gold' : 'near',
+        side: e.side,
+      })
+      live.shake = Math.max(live.shake, e.close ? 0.16 : 0.07)
+      if (e.gold) freeze(0.12, 0.35)
+      else if (e.close) freeze(0.06, 0.6)
+      break
+    case 'smash':
+      popup({ text: `${e.gold ? '金车！' : '撞飞'} +${e.points}`, tone: e.gold ? 'gold' : 'smash', side: 0 })
+      freeze(e.gold ? 0.2 : 0.075, e.gold ? 0.15 : 0.2)
+      live.shake = e.gold ? 0.8 : 0.55
+      break
+    case 'thread':
+      log.threads++
+      popup({ text: `穿针 +${e.points}`, tone: 'thread', side: 0 })
+      freeze(0.13, 0.35)
+      break
+    case 'tier': {
+      const id = ++popupId
+      set({ banner: { id, tier: e.tier }, mark: null })
+      setTimeout(() => {
+        if (get().banner?.id === id) set({ banner: null })
+      }, 1100)
+      live.shake = Math.max(live.shake, 0.2 + Math.max(0, e.tier - 4) * 0.08)
+      if (e.tier >= 6) freeze(0.16, 0.35) // 超神以上才顿一下
+      break
+    }
+    case 'mark': {
+      if (e.combo % 10) break // 逢五只有数字自己弹一下
+      const id = ++popupId
+      set({ mark: { id, combo: e.combo } })
+      setTimeout(() => {
+        if (get().mark?.id === id) set({ mark: null })
+      }, 800)
+      live.shake = Math.max(live.shake, Math.min(0.24, 0.06 + e.combo * 0.002))
+      break
+    }
+    case 'bank':
+      popup({ text: `${e.combo} 连入账 +${e.points.toLocaleString('en-US')}`, tone: 'bank', side: 0 })
+      break
+    case 'quest':
+      popup({
+        text: `${e.from.name}：漂亮！+${e.points.toLocaleString('en-US')}`,
+        tone: 'bank',
+        side: 0,
+        color: e.from.color,
+      })
+      live.shake = Math.max(live.shake, 0.25)
+      break
+    case 'rival':
+      if (e.stage === 'coming')
+        popup({ text: `${e.name} 追上来了，${e.tag}`, tone: 'friend', side: 0, color: e.color })
+      else if (e.stage === 'race') popup({ text: '比谁先到前面！', tone: 'bank', side: 0, color: e.color })
+      else if (e.stage === 'lose') popup({ text: `${e.name} 赢了这局`, tone: 'bad', side: 0 })
+      else {
+        popup({
+          text: `${e.stage === 'ko' ? '撞飞' : '赢了'} ${e.name} +${e.points.toLocaleString('en-US')}`,
+          tone: 'gold',
+          side: 0,
+        })
+        freeze(0.16, 0.3)
+        live.shake = Math.max(live.shake, 0.4)
+      }
+      break
+    case 'windup':
+      popup({ text: e.side ? '他要别你！' : '后面冲过来了！', tone: 'bad', side: e.side })
+      break
+    case 'clash':
+      popup({
+        text:
+          e.won > 0
+            ? `你更快 +${e.points.toLocaleString('en-US')}${e.left ? `，他还剩 ${e.left} 格` : ''}`
+            : e.won < 0
+              ? '他更快，被撞了'
+              : '差不多快，弹开了',
+        tone: e.won > 0 ? 'smash' : e.won < 0 ? 'bad' : 'near',
+        side: 0,
+      })
+      live.shake = Math.max(live.shake, e.won ? 0.7 : 0.35)
+      if (e.won > 0) freeze(0.1, 0.25)
+      break
+    case 'swallow':
+      popup({ text: '被沙暴吞了！踩死油门冲出去', tone: 'bad', side: 0 })
+      live.shake = Math.max(live.shake, 0.8)
+      break
+    case 'escape':
+      log.escapes++
+      popup({ text: `冲出来了 +${e.points.toLocaleString('en-US')}`, tone: 'gold', side: 0 })
+      freeze(0.14, 0.35)
+      break
+    case 'launch':
+      popup({ text: '弹射', tone: 'thread', side: 0 })
+      break
+    case 'shift':
+      if (e.perfect) popup({ text: '完美换挡', tone: 'thread', side: 0 })
+      break
+    case 'drift':
+      log.drifts++
+      popup({
+        text: `${e.exit ? '漂亮出弯' : '漂移'} +${e.points.toLocaleString('en-US')}`,
+        tone: e.exit ? 'bank' : 'thread',
+        side: 0,
+      })
+      if (e.exit) live.shake = Math.max(live.shake, 0.25)
+      break
+    case 'scrape':
+      popup({ text: '蹭护栏了，弯前收一点或者漂过去', tone: 'bad', side: 0 })
+      live.shake = Math.max(live.shake, 0.6)
+      break
+    case 'grind':
+      popup({ text: e.why === 'clutch' ? '没踩离合！' : '先停稳再换', tone: 'bad', side: 0 })
+      live.shake = Math.max(live.shake, 0.3)
+      break
+    case 'merge':
+      popup({ text: '汇入主路', tone: 'friend', side: 0 })
+      break
+    case 'lost':
+      popup({ text: `丢了 ${e.points.toLocaleString('en-US')} 奖金`, tone: 'bad', side: 0 })
+      break
+    case 'hit':
+      log.hits++
+      log.dirty = true
+      popup({ text: '撞上了', tone: 'bad', side: 0 })
+      freeze(0.14, 0.2)
+      live.shake = 1
+      live.flash = 1
+      break
+    case 'saved':
+      popup({ text: '细水长流：连击保住了', tone: 'friend', side: 0 })
+      break
+    case 'delivery':
+      live.delivery = { color: e.from.color, t: 0, x: live.sim.cans.at(-1)?.x ?? 0 }
+      if (e.live)
+        popup({ text: `${e.from.name} 亲自给你送氮气来了`, tone: 'friend', side: 0, color: e.from.color })
+      break
+    case 'can':
+      live.flame = e.from.color
+      popup({ text: `接住了 ${e.from.name} 的氮气`, tone: 'friend', side: 0, color: e.from.color })
+      break
+    case 'weather':
+      set({ sky: e.to })
+      popup({ text: `${weatherName(e.to, live.sim.clock)}：${WEATHER[e.to].tip}`, tone: 'friend', side: 0 })
+      break
+    case 'repair':
+      popup({
+        text: e.why === 'ko' ? '撞下对手，修好一格车况' : '老司机：修好一格车况',
+        tone: 'friend',
+        side: 0,
+      })
+      break
+    case 'wreck':
+      popup({ text: `${e.name}的残骸：“${e.words}” +${e.points}`, tone: 'friend', side: 0 })
+      break
+    case 'dayEnd':
+      log.streak = log.dirty ? 0 : log.streak + 1
+      log.clean = Math.max(log.clean, log.streak)
+      log.dirty = false
+      if (live.sim.day >= CFG.day.count - 1) finish('clear')
+      else {
+        ask()
+        const { choice, offers, seated } = get()
+        snapshot()
+        if (choice === 'exit') finish('exit')
+        // 提前选好、或者都满级了没得选：直接冲过去，不停不切镜头。
+        else if (choice) {
+          popup({
+            text: `${choice.passenger.member.name} 上车`,
+            tone: 'bank',
+            side: 0,
+            color: choice.passenger.member.color,
+          })
+          enterDay(choice)
+        } else if (!offers.length && seated.length) enterDay(null)
+        else set({ phase: 'station' })
+      }
+      break
+    case 'dead':
+      finish(e.reason)
+      break
+    default:
+      break
+  }
+}
+/** 快到站时把卡片递上来，每站只递一次。 */
+function ask() {
+  const s = live.sim
+  if (log.asked === s.day || s.day >= CFG.day.count - 1) return
+  log.asked = s.day
+  set({
+    offers: makeOffers(get().road === 'daily' ? fixedRoster : roster, get().seated, pickRng),
+    choice: null,
+  })
+}
+/** 每帧推进一次。撞击时短暂放慢，让人看清发生了什么。 */
+export function advance(raw: number) {
+  const { phase, paused } = get(),
+    dt = Math.min(raw, 0.05)
+  live.shake *= Math.exp(-dt * 6)
+  live.flash *= Math.exp(-dt * 4)
+  if (live.delivery && (live.delivery.t += dt) > 2.2) live.delivery = null
+  if (phase === 'run' && !paused) {
+    let left = dt * (live.slow > 0 ? live.slowTo : 1)
+    live.slow -= dt
+    while (left > 1e-5 && get().phase === 'run') {
+      const h = Math.min(left, 1 / 90)
+      const s = live.sim
+      const before = s.s
+      const speed = Math.abs(s.v) * 3.6
+      s.step(h, live.input)
+      log.meters += s.s - before
+      log.seconds += h
+      log.topSpeed = Math.max(log.topSpeed, speed, Math.abs(s.v) * 3.6)
+      left -= h
+      for (const e of live.sim.drain()) react(e)
+    }
+    const s = live.sim
+    if (get().phase === 'run' && s.dayStart + s.dayLength - s.s < CFG.scene.choose) ask()
+    hudAt += dt
+    if (hudAt > 0.05) {
+      hudAt = 0
+      snapshot()
+    }
+  } else if (phase === 'station') live.sim.glide(dt)
+  // 结算时世界不定格：撞毁的滑停，下高速的慢慢开走。
+  else if (phase === 'over') live.sim.glide(dt, live.sim.dead ? 0 : 24, live.sim.dead ? 13 : 7)
+  else if (phase === 'menu' || phase === 'pick' || phase === 'wall') cruise(dt)
+}
+/** 首页背景：车自己沿着空车道慢慢开，不会撞。 */
+function cruise(dt: number) {
+  const s = live.sim
+  s.storm = 180
+  s.armor = s.armorMax
+  s.invulnerable = 0
+  s.vehicles = s.vehicles.filter((v) => v.lane !== 1 && v.toLane !== 1)
+  s.gearbox = 'auto'
+  const wall = get().phase === 'wall',
+    // 日出日落放慢，黑夜快些过去
+    slow = Math.min(Math.abs(live.show - 6.3), Math.abs(live.show - 17.8)) < 1.3,
+    dark = live.show < 4.5 || live.show > 20
+  live.show += dt * (slow ? 0.05 : dark ? 0.32 : 0.14) * (wall ? 1.5 : 1)
+  if (live.show >= 24) {
+    live.show -= 24
+    live.wall.day = (live.wall.day + 1) % 7
+  }
+  s.v = wall ? 46 : CFG.speed.idle
+  s.step(dt, { steer: Math.max(-1, Math.min(1, -1.8 - s.x)), throttle: 0, boost: false }, true)
+  if (s.drain().some((e) => e.type === 'dayEnd')) s.startDay((attractDay = (attractDay + 1) % 7), 'roll')
+  if (get().phase === 'menu' && s.isNight !== get().hud.night) snapshot()
+}

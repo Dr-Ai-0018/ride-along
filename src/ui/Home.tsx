@@ -1,0 +1,130 @@
+import { useEffect, type ReactNode } from 'react'
+import { REST, setVehicle, showWall, startRun, useGame } from '../session'
+import { sourceUrl } from '../bridge/link'
+import { sound } from '../audio'
+import { GearboxPick, SkyPick, VehiclePick } from './KeyPanel'
+import { QualityPick } from './Say'
+import { keyName, useKeys } from './keys'
+import './home.css'
+
+const num = (n: number) => Math.round(n).toLocaleString('en-US')
+export type Panel = 'keys' | 'tune' | 'records' | 'medals' | 'say' | null
+
+/** 首页只留一件事：上车。其余的都收进下面一行。 */
+export function Home({ open }: { open: (p: Panel) => void }) {
+  const { best, ready, vehicle, career, real } = useGame(),
+    keys = useKeys((s) => s.keys),
+    today = new Date(),
+    source = sourceUrl(),
+    go = (road: 'free' | 'daily') => {
+      sound.start()
+      startRun(road)
+    }
+  return (
+    <main className="home">
+      <h1>捎我一程</h1>
+      <p className="hook">深夜出发，捎上朋友，赶在沙暴前头看见日出。</p>
+      <div className="go">
+        <button className="primary" disabled={!ready} onClick={() => go('free')}>
+          {ready ? '上车' : '加载中…'}
+        </button>
+        <button className="daily" disabled={!ready} onClick={() => go('daily')}>
+          <b>今日之路</b>
+          <span>
+            {today.getMonth() + 1} 月 {today.getDate()} 日，所有人的路线一样
+          </span>
+        </button>
+      </div>
+      {career.runs === 0 ? (
+        <p className="first">
+          {REST ? (
+            '左手转向，右手漂移和冲刺，油门自动'
+          ) : (
+            <>
+              <kbd>←</kbd>
+              <kbd>→</kbd> 换道　<kbd>{keyName(keys.boost)}</kbd> 喷氮气　其余的路上教你
+            </>
+          )}
+        </p>
+      ) : (
+        <p className="first">
+          最好成绩 <b className="n">{num(best)}</b>　开过 <b className="n">{num(career.km)}</b> 公里　看过{' '}
+          <b className="n">{career.sunrises}</b> 次日出
+        </p>
+      )}
+      <nav>
+        <button onClick={() => setVehicle(vehicle === 'fuel' ? 'electric' : 'fuel')}>
+          {vehicle === 'fuel' ? '油车' : '电车'} <i>换一辆</i>
+        </button>
+        <button onClick={() => open('tune')}>调车</button>
+        <button onClick={() => open('records')}>里程册</button>
+        <button onClick={() => open('medals')}>成就</button>
+        <button onClick={showWall}>大屏</button>
+        <button onClick={() => open('say')}>反馈</button>
+      </nav>
+      <p className="credit">
+        {real ? '路况来自你这周的用量。' : '试玩版，人和用量都是虚构的。'}车模 CarConcept © DGG，CC BY
+        4.0，有改动；路面与光照素材 Poly Haven。
+        {source && (
+          <a href={source} target="_blank" rel="noreferrer">
+            源码（AGPL-3.0）
+          </a>
+        )}
+      </p>
+    </main>
+  )
+}
+const Rule = ({ k, children }: { k: string; children: ReactNode }) => (
+  <>
+    <dt>{k}</dt>
+    <dd>{children}</dd>
+  </>
+)
+export function Tune({ onClose, openKeys }: { onClose: () => void; openKeys: () => void }) {
+  const { gearbox, vehicle } = useGame(),
+    keys = useKeys((s) => s.keys)
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') onClose()
+      // 开着设置时回车不能直接开局
+      else if (e.code !== 'Enter' || e.target instanceof HTMLButtonElement) return
+      e.stopImmediatePropagation()
+    }
+    addEventListener('keydown', on, true)
+    return () => removeEventListener('keydown', on, true)
+  }, [onClose])
+  return (
+    <main className="sheet tune">
+      <h1>调车</h1>
+      <VehiclePick />
+      <GearboxPick />
+      <SkyPick />
+      <QualityPick />
+      <dl className="keys">
+        <Rule k="← →">换道，贴着车超过去攒氮气</Rule>
+        {REST ? (
+          <Rule k="刹车">松开会自动加速，太慢会被沙暴追上</Rule>
+        ) : (
+          <Rule k="↑ ↓">油门、刹车，太慢会被沙暴追上</Rule>
+        )}
+        <Rule k={REST ? '漂移' : keyName(keys.drift)}>进弯打方向时按住漂移，出弯会加速</Rule>
+        <Rule k={REST ? '冲刺' : keyName(keys.boost)}>按住喷氮气，能撞飞小车；金色出租车最值钱</Rule>
+        <Rule k={REST ? '视角' : keyName(keys.view)}>换视角：车后、车内、车头</Rule>
+        {!REST && vehicle === 'fuel' && gearbox !== 'auto' && (
+          <Rule k={`${keyName(keys.gearUp)} ${keyName(keys.gearDown)}`}>
+            升挡、降挡{gearbox === 'manual' && `，先按住 ${keyName(keys.clutch)} 踩离合`}
+          </Rule>
+        )}
+        <Rule k="06:00">日出修一格车，补满氮气。清晨和傍晚得分 ×1.3</Rule>
+      </dl>
+      <div className="row">
+        <button className="primary" autoFocus onClick={onClose}>
+          好了
+        </button>
+        <button className="quiet rekey" onClick={openKeys}>
+          改按键
+        </button>
+      </div>
+    </main>
+  )
+}

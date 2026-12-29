@@ -1,0 +1,185 @@
+.record-rank {
+  color: var(--warm);
+  margin-top: 8px;
+  min-height: 38px;
+  letter-spacing: 0.06em;
+}
+.sheet.over {
+  justify-content: safe center;
+}
+.records {
+  --gap: clamp(16px, 3vw, 36px);
+  margin: auto;
+  width: min(1040px, 100%);
+  max-width: 100%;
+  height: min(860px, 96dvh);
+  max-height: 100%;
+  padding: 0 var(--gap) var(--gap);
+  background: #0e141e;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  scrollbar-color: #536071 transparent;
+  overscroll-behavior: contain;
+}
+.records::backdrop {
+  background: #03070ceb;
+}
+.records header,
+.records footer,
+.records nav,
+.records [role='group'] {
+  display: flex;
+  align-items: center;
+  gap: 0 18px;
+  flex-wrap: wrap;
+}
+.records header,
+.records nav {
+  justify-content: space-between;
+}
+.records header {
+  position: sticky;
+  top: 0;
+  background: inherit;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--ink3);
+}
+.records h2 {
+  margin: 0;
+  font-size: 26px;
+  color: var(--ink);
+  letter-spacing: 0.24em;
+}
+.records button,
+.records summary {
+  cursor: pointer;
+  min-height: 42px;
+  color: var(--ink2);
+  letter-spacing: 0.06em;
+}
+.records button:hover,
+.records summary:hover,
+.records button[aria-pressed='true'] {
+  color: var(--warm);
+}
+.records button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--warm);
+}
+.records :focus-visible {
+  outline: 2px solid var(--warm);
+  outline-offset: 2px;
+}
+.records p,
+.records th {
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 400;
+}
+.records section {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
+  gap: var(--gap);
+  margin-top: 22px;
+}
+.records h3 {
+  font-size: 16px;
+  letter-spacing: 0.14em;
+  margin-bottom: 10px;
+}
+.records article > p {
+  margin-top: 12px;
+}
+.records table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.records th,
+.records td,
+.records aside div,
+.records details,
+.records footer {
+  border-top: 1px solid var(--line);
+  padding-block: 9px;
+}
+.records td:last-child,
+.records th:last-child {
+  text-align: right;
+}
+.records .n {
+  font-size: 21px;
+}
+.records tbody tr:first-child .n,
+.records strong {
+  color: var(--warm);
+}
+.records aside div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.records aside p {
+  margin-bottom: 12px;
+}
+.records strong {
+  display: block;
+  font-size: 32px;
+  letter-spacing: 0.04em;
+}
+.records details {
+  margin-top: 20px;
+}
+.records summary {
+  line-height: 42px;
+}
+.records details dt {
+  margin-top: 10px;
+  color: var(--warm);
+}
+.records dd {
+  color: var(--ink2);
+}
+.records footer button:last-of-type {
+  color: #ff958b;
+}
+.records footer p {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .records {
+    height: 100dvh;
+    border: 0;
+    font-size: 13px;
+  }
+  .records section {
+    grid-template-columns: 100%;
+  }
+  .records header {
+    padding-block: 6px;
+  }
+  .records [role='group'] {
+    column-gap: 14px;
+  }
+  .records [aria-label='成绩指标'] {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    width: 100%;
+    border-block: 1px solid var(--line);
+  }
+  .records [aria-label='成绩指标'] button {
+    text-align: center;
+    letter-spacing: 0;
+    font-size: 12px;
+  }
+  .records time {
+    display: block;
+    font-size: 12px;
+  }
+  .records .n {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+}

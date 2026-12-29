@@ -1,0 +1,56 @@
+.say {
+  margin: auto;
+  width: min(560px, 100% - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 22px 24px;
+  background: #0e141e;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.say::backdrop {
+  background: #03070ccc;
+}
+.say h2 {
+  margin: 0 0 14px;
+  font-size: 24px;
+}
+.say textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: #070b12;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.say pre {
+  margin: 14px 0 0;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.say .row {
+  margin-top: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.say .row span {
+  color: var(--ink3);
+  font-size: 13px;
+}
+.gearbox.quality {
+  margin-top: 10px;
+}

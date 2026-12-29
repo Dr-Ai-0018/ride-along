@@ -1,0 +1,113 @@
+.medal {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font: 700 14px/1 sans-serif;
+  color: #14100a;
+  background: transparent;
+  border: 1px dashed #ffffff38;
+}
+.medal.g1 {
+  background: #9b7550;
+  border: 0;
+}
+.medal.g2 {
+  background: #7d8894;
+  border: 0;
+}
+.medal.g3 {
+  background: #cf7f45;
+  border: 0;
+}
+.medal.g4 {
+  background: #d9e2ec;
+  border: 0;
+}
+.medal.g5 {
+  background: #ffc94a;
+  border: 0;
+  box-shadow: 0 0 14px #ffc94a80;
+}
+.records .medals {
+  margin-top: 22px;
+}
+.medals ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+  margin-top: 14px;
+}
+.medals li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.medals li div {
+  flex: 1;
+  display: grid;
+}
+.medals li b {
+  font-size: 16px;
+}
+.medals li span {
+  color: var(--ink2);
+  font-size: 13px;
+}
+.medals li .n {
+  font-style: normal;
+  font-size: 17px;
+}
+.medals li s {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: var(--warm);
+  transform-origin: left;
+}
+.won {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 12px;
+  list-style: none;
+}
+.won li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.records .tabs button {
+  font-size: 16px;
+}
+/* 矮屏笔记本：把字收一收，“再来一把”不用滚就能点到 */
+@media (max-height: 760px) and (min-width: 761px) {
+  .over {
+    padding-block: 24px;
+  }
+  .over h1 {
+    font-size: 40px;
+  }
+  .over .hero {
+    font-size: 72px;
+  }
+  .over .won {
+    margin-top: 6px;
+  }
+  .over .stats,
+  .over .words,
+  .over .row {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .medals ul {
+    grid-template-columns: 100%;
+  }
+}

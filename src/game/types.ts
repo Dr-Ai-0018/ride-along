@@ -1,0 +1,131 @@
+import type { Weather } from './weather'
+import type { Member } from './usage'
+
+export type Kind = 'car' | 'van' | 'truck'
+export const SIZE: Record<Kind, { w: number; l: number }> = {
+  car: { w: 0.93, l: 2.2 },
+  van: { w: 1.02, l: 2.7 },
+  truck: { w: 1.25, l: 5.4 },
+}
+export interface Vehicle {
+  id: number
+  kind: Kind
+  lane: number
+  x: number
+  s: number
+  v: number
+  tint: number
+  /** 长相，0 到 1：选车型和个头。 */ look?: number
+  toLane: number
+  signal: number
+  passed: boolean
+  wasAhead: boolean
+  gold?: boolean
+  want?: number
+  hasty?: boolean
+  rival?: Rival
+  fly: null | { vx: number; vy: number; y: number; spin: number; rot: number; t: number }
+}
+/** 对手：从后面追上来，咬到车尾就开始比谁先到前面的终点。长相和本事都是随机拼的。 */
+export interface Rival {
+  name: string
+  color: string
+  finish: number
+  state: 'chase' | 'race' | 'done'
+  hp: number
+  hpMax: number
+  /** 本事，0 到 1：爱撞、氮气足、弯里快。 */
+  ram: number
+  gas: number
+  corner: number
+  nitro: number
+  boosting: boolean
+  /** 被撞懵的时间、两次对撞之间的间隔、离下次动手还有多久。 */
+  stun: number
+  cool: number
+  itch: number
+  /** 正在动手：先作势 wind 秒，再扑 go 秒。 */
+  move: null | { kind: 'side' | 'rear'; wind: number; go: number; dir: number }
+  /** 被撞出去的横向速度。 */
+  push: number
+}
+export interface Can {
+  id: number
+  x: number
+  s: number
+  from: Member
+  live: boolean
+  taken: boolean
+}
+export interface Wreck {
+  id: number
+  x: number
+  s: number
+  name: string
+  words: string
+  mine: boolean
+  taken: boolean
+}
+export interface WreckNote {
+  day: number
+  at: number
+  x: number
+  name: string
+  words: string
+  mine?: boolean
+}
+export interface Input {
+  steer: number
+  throttle: number
+  boost: boolean
+  clutch?: boolean
+  handbrake?: boolean
+  drift?: boolean
+}
+export type GameEvent =
+  | { type: 'tier'; tier: number }
+  /** 两档之间每五连一次。 */
+  | { type: 'mark'; combo: number }
+  | { type: 'weather'; to: Weather }
+  | { type: 'bank'; points: number; combo: number }
+  | { type: 'lost'; points: number }
+  | { type: 'thread'; points: number }
+  | { type: 'goldAhead'; x: number }
+  | {
+      type: 'rival'
+      stage: 'coming' | 'race' | 'win' | 'lose' | 'ko'
+      tag?: string
+      name: string
+      color: string
+      points: number
+    }
+  /** 对手要动手了；side 是从哪边来，0 是后面。 */
+  | { type: 'windup'; side: number }
+  /** 和对手撞上：谁赢，在哪。 */
+  | { type: 'clash'; won: 1 | 0 | -1; points: number; x: number; s: number; left: number }
+  /** 甩尾扫到旁边的车。 */
+  | { type: 'tap'; side: number }
+  | { type: 'swallow' }
+  | { type: 'escape'; points: number }
+  | { type: 'honk'; side: number }
+  | { type: 'launch'; charge: number }
+  | { type: 'shift'; perfect: boolean; gear: number }
+  | { type: 'grind'; why: 'clutch' | 'moving' }
+  | { type: 'drift'; points: number; exit: boolean }
+  | { type: 'scrape'; side: number }
+  | { type: 'merge' }
+  | { type: 'quest'; from: Member; points: number }
+  | { type: 'near'; points: number; side: number; close: boolean; gold: boolean }
+  | { type: 'smash'; points: number; x: number; s: number; kind: Kind; gold: boolean }
+  | { type: 'hit'; armor: number }
+  | { type: 'saved' }
+  | { type: 'can'; from: Member; live: boolean }
+  | { type: 'delivery'; from: Member; live: boolean }
+  | { type: 'boost' }
+  | { type: 'empty' }
+  | { type: 'repair'; why?: 'ko' }
+  | { type: 'wreck'; name: string; words: string; points: number }
+  | { type: 'sunrise'; points: number }
+  | { type: 'golden' }
+  | { type: 'dayEnd' }
+  | { type: 'dead'; reason: 'crash' | 'storm' }

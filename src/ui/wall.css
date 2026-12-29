@@ -1,0 +1,139 @@
+.shade.show {
+  background:
+    linear-gradient(0deg, #04070cf5 0, #04070cb8 24%, #04070c00 56%),
+    radial-gradient(ellipse 46% 62% at 100% 0, #04070cb8 0, #04070c00 100%),
+    radial-gradient(ellipse 40% 70% at 0 40%, #04070c99 0, #04070c00 100%);
+}
+.wall {
+  position: fixed;
+  inset: 0;
+  animation: rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.wall.idle {
+  cursor: none;
+}
+.wall header,
+.wall section {
+  position: absolute;
+  text-shadow: 0 1px 18px #04070ccc;
+}
+.wall header {
+  top: 4.5vh;
+  left: 4vw;
+}
+.wall .when {
+  font-size: clamp(54px, 7vw, 132px);
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+}
+.wall .road {
+  margin-top: 14px;
+  font-size: clamp(16px, 1.5vw, 26px);
+}
+.wall .who {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #dbe1ea;
+  font-size: clamp(14px, 1.1vw, 20px);
+}
+.wall .who i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.wall .top {
+  top: 4.5vh;
+  right: 4vw;
+  width: clamp(230px, 21vw, 400px);
+}
+.wall .top h2 {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: clamp(14px, 1.05vw, 19px);
+}
+.wall .top ol {
+  list-style: none;
+}
+.wall .top li {
+  display: grid;
+  grid-template-columns: 1.6em auto 1fr;
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: clamp(14px, 1vw, 18px);
+}
+.wall .top li span {
+  color: var(--ink);
+}
+.wall .top li b {
+  font-size: 1.5em;
+  line-height: 1.1;
+}
+.wall .top li:first-child b {
+  color: var(--warm);
+  font-size: 2.3em;
+}
+.wall .top em {
+  font-style: normal;
+  text-align: right;
+  color: #dbe1ea;
+}
+.wall .sum {
+  left: 4vw;
+  bottom: calc(26vh + 62px);
+}
+.wall .sum p:last-child {
+  color: var(--ink2);
+  font-size: clamp(14px, 1.1vw, 20px);
+}
+.wall .total {
+  font-size: clamp(76px, 12vw, 230px);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+.wall .total span {
+  margin-left: 0.25em;
+  font-size: 0.22em;
+  letter-spacing: 0;
+}
+.wall .city {
+  position: absolute;
+  left: 0;
+  bottom: 42px;
+  width: 100%;
+  height: 26vh;
+}
+.wall nav {
+  position: absolute;
+  inset: auto 4vw 8px;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  height: 32px;
+  transition: opacity 0.6s;
+}
+.wall nav button:hover {
+  color: var(--warm);
+}
+.wall nav span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.wall.idle nav button {
+  opacity: 0;
+}
+@media (max-width: 760px) {
+  .wall nav span {
+    display: none;
+  }
+  .wall .top {
+    top: 25vh;
+    left: 4vw;
+    right: auto;
+  }
+  .wall .top li:nth-child(n + 4) {
+    display: none;
+  }
+}
