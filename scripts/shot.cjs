@@ -178,7 +178,7 @@ const name = process.argv[2],
     }
     if (v === 'station' || v === 'over') {
       run(20, idle)
-      live.sim.score = 18420
+      live.sim.ledger.near = 18420
       if (v === 'over') live.sim.armor = 1
       live.sim.events.push(v === 'over' ? { type: 'dead', reason: 'crash' } : { type: 'dayEnd' })
       return
@@ -417,7 +417,7 @@ const name = process.argv[2],
       if (v === 'tier') {
         Object.assign(live.sim, { combo: 21, comboLeft: 9, pot: 2600, invulnerable: 99 })
         setTimeout(() => {
-          live.sim.score += 1
+          live.sim.ledger.near += 1
           live.sim.addCombo(1)
           live.sim.events.push({
             type: 'smash',

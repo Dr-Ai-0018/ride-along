@@ -2,7 +2,7 @@ import { CFG, ROAD_HALF } from './config'
 import { clamp } from './rng'
 import { STRETCH } from './stretch'
 import type { Input } from './types'
-import { addCombo } from './scoring'
+import { addCombo, award, worth } from './scoring'
 import type { Sim } from './sim'
 
 // 漂移：按住才漂，每个弯结算一次。
@@ -41,7 +41,7 @@ export function sliding(sim: Sim, dt: number, input: Input, clear: boolean) {
       }
     }
     if (bend || clear) {
-      w.points += P.points * STRETCH[sim.stretch].drift * near * sim.comboBonus * sim.stake * dt
+      w.points += P.points * worth(sim, STRETCH[sim.stretch].drift * near) * dt
       sim.nitro = Math.min(CFG.nitro.max, sim.nitro + P.nitro * near * dt)
     }
     return
@@ -60,7 +60,7 @@ export const slideDrag = (sim: Sim) => ({
 function payDrift(sim: Sim, clean: boolean) {
   const D = CFG.drift,
     w = sim.slide,
-    exit = !sim.safe && clean && w.bend >= D.exit && w.turn !== sim.paid
+    exit = !sim.closed && clean && w.bend >= D.exit && w.turn !== sim.paid
   if (exit) {
     sim.paid = w.turn
     if (sim.vehicle === 'electric') sim.exitUntil = sim.time + CFG.electric.exitWindow
@@ -68,9 +68,8 @@ function payDrift(sim: Sim, clean: boolean) {
     sim.nitro = Math.min(CFG.nitro.max, sim.nitro + D.bonus)
     addCombo(sim, 1)
   }
-  if (w.t >= D.least && !sim.safe) {
-    sim.score += w.points
-    sim.pot += w.points * CFG.pot.share
+  if (w.t >= D.least && !sim.closed) {
+    award(sim, 'drift', w.points, true)
     sim.events.push({ type: 'drift', points: Math.round(w.points), exit })
   }
   sim.slide = { t: 0, bend: 0, points: 0, out: 0, turn: -1 }

@@ -3,7 +3,7 @@ import { clamp } from './rng'
 import { beside } from './traffic'
 import { SIZE, type Rival, type Vehicle } from './types'
 import { settle } from './rival'
-import { achieve, addCombo, thread } from './scoring'
+import { achieve, addCombo, thread, award, worth } from './scoring'
 import { die } from './ending'
 import type { Sim } from './sim'
 
@@ -63,7 +63,7 @@ export function collide(sim: Sim) {
     }
     if (o.wasAhead && ds < 0) {
       o.wasAhead = false
-      if (!o.passed && gap >= -0.12 && gap < C.combo.graze + (sim.boosting ? 0.35 : 0)) {
+      if (!o.passed && !sim.closed && gap >= -0.12 && gap < C.combo.graze + (sim.boosting ? 0.35 : 0)) {
         o.passed = true
         sim.near++
         addCombo(sim, 1)
@@ -71,14 +71,14 @@ export function collide(sim: Sim) {
         // 被你贴着脸超过去，有人会按喇叭。
         if (close && !o.rival && sim.v - o.v > 14 && sim.whim() < 0.4)
           sim.events.push({ type: 'honk', side: Math.sign(o.x - sim.x) || 1 })
-        let pts = C.score.near * (close ? 1.6 : 1) * sim.comboBonus * sim.stake * (1 + night * extra)
-        if (o.kind === 'truck' && sim.combos.has('夜班货车')) pts *= 3
+        let act = (close ? 1.6 : 1) * (1 + night * extra)
+        if (o.kind === 'truck' && sim.combos.has('夜班货车')) act *= 3
         if (o.gold) {
-          pts *= C.gold.near
+          act *= C.gold.near
           sim.nitro = Math.min(C.nitro.max, sim.nitro + C.gold.nitro)
         }
-        sim.score += pts
-        sim.pot += pts * C.pot.share
+        const pts = C.score.near * worth(sim, act)
+        award(sim, 'near', pts, true)
         const gain = C.nitro.near * (close ? 1.4 : 1) * (night >= 2 ? 1 + extra / 2 : 1)
         if (!sim.boosting) sim.nitro = Math.min(C.nitro.max, sim.nitro + gain)
         else if (sim.combos.has('涡轮呼吸')) sim.nitro = Math.min(C.nitro.max, sim.nitro + gain * 1.5)
@@ -125,22 +125,20 @@ export function launch(sim: Sim, o: Vehicle) {
 }
 function smash(sim: Sim, o: Vehicle, scored: boolean, burst: number, heavy: number) {
   launch(sim, o)
-  if (!scored) {
-    return
-  }
-  sim.smashed++
+  if (!scored || sim.closed) return
+  if (!sim.closed) sim.smashed++
   achieve(sim, 'burst', ++sim.boostSmash)
   if (o.kind === 'truck') achieve(sim, 'heavy', (sim.quest?.got ?? 0) + 1)
   addCombo(sim, 1)
   const pts =
     CFG.score.smash *
-    sim.comboBonus *
-    sim.stake *
-    (burst ? burst + 1 : 1) *
-    (o.kind === 'truck' ? (heavy >= 2 ? 4 : 2) : 1) *
-    (o.gold ? CFG.gold.smash : 1)
-  sim.score += pts
-  sim.pot += pts * CFG.pot.share
+    worth(
+      sim,
+      (burst ? burst + 1 : 1) *
+        (o.kind === 'truck' ? (heavy >= 2 ? 4 : 2) : 1) *
+        (o.gold ? CFG.gold.smash : 1),
+    )
+  award(sim, 'smash', pts, true)
   if (burst >= 2) sim.nitro = Math.min(CFG.nitro.max, sim.nitro + (burst === 3 ? 9 : 5))
   sim.events.push({ type: 'smash', points: Math.round(pts), x: o.x, s: o.s, kind: o.kind, gold: !!o.gold })
 }
@@ -168,11 +166,10 @@ function clash(sim: Sim, o: Vehicle, r: Rival) {
       r.hp -= diff > C.heavy ? 2 : 1
       r.stun = 0.9
       r.boosting = false
-      points = C.points2 * sim.comboBonus * sim.stake
-      sim.score += points
-      sim.pot += points * CFG.pot.share
-      sim.nitro = Math.min(CFG.nitro.max, sim.nitro + 8)
       addCombo(sim, 1)
+      points = C.points2 * worth(sim)
+      award(sim, 'clash', points, true)
+      sim.nitro = Math.min(CFG.nitro.max, sim.nitro + 8)
     }
     sim.events.push({
       type: 'clash',
@@ -184,7 +181,7 @@ function clash(sim: Sim, o: Vehicle, r: Rival) {
     })
     if (r.hp <= 0) {
       launch(sim, o)
-      sim.smashed++
+      if (!sim.closed) sim.smashed++
       settle(sim, r, 'ko')
       return
     }

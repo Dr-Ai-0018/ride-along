@@ -2,7 +2,7 @@ import { CFG, ROAD_HALF } from './config'
 import { launch } from './contact'
 import { clamp } from './rng'
 import { settle } from './rival'
-import { addCombo } from './scoring'
+import { addCombo, award, worth } from './scoring'
 import type { Sim } from './sim'
 import { STRETCH } from './stretch'
 import { SIZE, type Rival, type Vehicle } from './types'
@@ -62,11 +62,10 @@ export function pincer(sim: Sim) {
 function meet(sim: Sim, a: Foe, b: Foe) {
   if (a.rival.move!.wind > 0 || b.rival.move!.wind > 0) return
   if (b.x - a.x > SIZE.car.w * 2 + 0.45 || Math.abs(a.s - b.s) > SIZE.car.l * 2) return
-  const points = CFG.pincer.points * sim.comboBonus * sim.stake * STRETCH[sim.stretch].rival
-  sim.score += points
-  sim.pot += points * CFG.pot.share
-  sim.nitro = Math.min(CFG.nitro.max, sim.nitro + CFG.pincer.nitro)
   addCombo(sim, 2)
+  const points = CFG.pincer.points * worth(sim, STRETCH[sim.stretch].rival)
+  award(sim, 'pincer', points, true)
+  sim.nitro = Math.min(CFG.nitro.max, sim.nitro + CFG.pincer.nitro)
   sim.events.push({ type: 'sandwich', points: Math.round(points), x: (a.x + b.x) / 2, s: (a.s + b.s) / 2 })
   for (const [o, dir] of [
     [a, -1],
@@ -83,7 +82,7 @@ function meet(sim: Sim, a: Foe, b: Foe) {
     if (r.hp > 0) continue
     launch(sim, o)
     o.fly!.vx = dir * Math.abs(o.fly!.vx) // 往外飞，别砸向中间
-    sim.smashed++
+    if (!sim.closed) sim.smashed++
     settle(sim, r, 'ko')
   }
 }

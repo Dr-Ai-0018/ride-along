@@ -4,7 +4,7 @@ import type { Theme } from './themes'
 export const CFG = {
   lanes: 4,
   laneW: 3.6,
-  day: { count: 7, length: 2300, growth: 90 },
+  day: { count: 7, length: 3200, growth: 120 },
   speed: { cruise: 43, fast: 52, idle: 29, boost: 80, perDay: 1.8, accel: 16, top: 5, brake: 30, coast: 12 },
   electric: {
     accel: 32,
@@ -131,7 +131,9 @@ export const CFG = {
   gold: { gap: 380, spread: 900, near: 4, smash: 6, nitro: 25 },
   /** 乘客的小目标：做到有赏，做不到不罚。 */
   quest: { points: 700, nitro: 35 },
-  score: { meter: 0.5, near: 60, smash: 90, can: 80, wreck: 400 },
+  /** 各种加成全部相乘。乘到 knee 倍以内照算；再往上按 bend 次方慢慢涨，凑得越多还是越多，不会封顶。 */
+  stack: { knee: 15, bend: 0.6 },
+  score: { meter: 1.5, near: 60, smash: 90, can: 80, wreck: 400 },
   /** near 起开始见沙；追上后 swallow 秒内要甩开 clear 米。 */
   storm: {
     start: 150,
@@ -146,7 +148,7 @@ export const CFG = {
     rescue: 42,
     points: 600,
   },
-  cans: { perDay: 6, minGap: 220, ahead: 150 },
+  cans: { perDay: 8, minGap: 220, ahead: 150 },
   traffic: { base: 15, peak: 37, perDay: 2.2, ahead: 330, minGap: 17 },
   stake: { perDay: 0.25, crashKeep: 0.35 },
 } as const

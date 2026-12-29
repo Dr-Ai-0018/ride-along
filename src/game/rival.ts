@@ -4,7 +4,7 @@ import { STRETCH } from './stretch'
 import { clamp } from './rng'
 import { SIZE, type Rival, type Vehicle } from './types'
 import { beside } from './traffic'
-import { addCombo } from './scoring'
+import { addCombo, award } from './scoring'
 import type { Sim } from './sim'
 
 // 对手：追上来，比到终点。每个都是随机拼出来的，越往后命越多、越凶。
@@ -252,8 +252,8 @@ export function settle(sim: Sim, r: Rival, stage: 'win' | 'lose' | 'ko') {
     stage === 'lose'
       ? 0
       : CFG.rival.points * sim.stake * STRETCH[sim.stretch].rival * (stage === 'ko' ? 1 + r.hpMax * 0.15 : 1)
-  if (pts) {
-    sim.score += pts
+  if (pts && !sim.closed) {
+    award(sim, 'rival', pts)
     sim.beaten++
     // 把人撞下去才修车：主动招惹他，有风险也有回报。
     if (stage === 'ko' && sim.armor < sim.armorMax) {

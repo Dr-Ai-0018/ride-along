@@ -1,6 +1,6 @@
 import { CFG, laneX } from './config'
 import type { Member } from './usage'
-import { addCombo } from './scoring'
+import { addCombo, award } from './scoring'
 import type { Sim } from './sim'
 
 // 氮气罐和路上的残骸。
@@ -45,7 +45,7 @@ export function pickups(sim: Sim) {
     if (!c.taken && Math.abs(c.s - sim.s) < 3 && Math.abs(c.x - sim.x) < 1.9) {
       c.taken = true
       sim.nitro = Math.min(CFG.nitro.max, sim.nitro + CFG.nitro.can)
-      sim.score += CFG.score.can * sim.stake
+      award(sim, 'can', CFG.score.can * sim.stake)
       addCombo(sim, 1)
       sim.events.push({ type: 'can', from: c.from, live: c.live })
     }
@@ -53,7 +53,7 @@ export function pickups(sim: Sim) {
     if (!w.taken && Math.abs(w.s - sim.s) < 4 && Math.abs(w.x - sim.x) < 2.6) {
       w.taken = true
       const pts = CFG.score.wreck * sim.stake
-      sim.score += pts
+      award(sim, 'wreck', pts)
       sim.events.push({ type: 'wreck', name: w.name, words: w.words, points: Math.round(pts) })
     }
   sim.cans = sim.cans.filter((c) => !c.taken && c.s > sim.s - 12)

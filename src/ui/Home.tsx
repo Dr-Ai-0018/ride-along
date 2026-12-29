@@ -15,8 +15,8 @@ export type Panel = 'keys' | 'tune' | 'records' | 'medals' | 'say' | null
 
 /** 首页只留一件事：上车。其余的都收进下面一行。 */
 export function Home({ open }: { open: (p: Panel) => void }) {
-  const { best: normalBest, ready, vehicle, career, real, level, autoGas } = useGame(),
-    best = useRecords((s) => bestAt(level, s.runs, normalBest)),
+  const { ready, vehicle, career, real, level, autoGas } = useGame(),
+    best = useRecords((s) => bestAt(level, s.runs)),
     keys = useKeys((s) => s.keys),
     today = new Date(),
     source = sourceUrl(),

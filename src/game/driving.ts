@@ -6,7 +6,7 @@ import { motor } from './motor'
 import { pull } from './gearbox'
 import { tyre } from './tyre'
 import { sliding } from './drift'
-import { bank, addCombo } from './scoring'
+import { bank, addCombo, award } from './scoring'
 import type { Sim } from './sim'
 
 /** 车身此刻横着多少；画面和碰撞读同一个值。 */
@@ -136,11 +136,11 @@ export function drive(sim: Sim, dt: number, pressed: Input) {
   }
   // 里程只算没走过的路，来回倒车刷不了分。
   if (sim.s > sim.far) {
-    sim.score += (sim.s - sim.far) * C.score.meter * sim.stake
+    award(sim, 'meter', (sim.s - sim.far) * C.score.meter * sim.stake)
     sim.far = sim.s
   }
   sliding(sim, dt, input, Math.abs(sim.x) < lim - 0.05)
-  if (sim.combo > 0 && !sim.safe && !sim.drift && !(sim.combos.has('守夜人') && sim.isNight)) {
+  if (sim.combo > 0 && !sim.closed && !sim.drift && !(sim.combos.has('守夜人') && sim.isNight)) {
     sim.comboLeft -= dt
     if (sim.comboLeft <= 0) bank(sim)
   }

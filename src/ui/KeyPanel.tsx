@@ -25,7 +25,7 @@ export function LevelPick() {
         </button>
       ))}
       <span>
-        {DIFFICULTY[level].how}
+        到手分 ×{DIFFICULTY[level].rate}。{DIFFICULTY[level].how}
         {DIFFICULTY[level].coast !== null &&
           `；${autoGas ? '自动油门开着，不用一直踩' : pedalOf(DIFFICULTY[level])}`}
       </span>
@@ -35,7 +35,7 @@ export function LevelPick() {
 
 /** 驾驶辅助，和难度分开选，哪档都能开。 */
 export function HelpPick() {
-  const { autoGas, ease } = useGame()
+  const { autoGas, ease, level } = useGame()
   return (
     <div className="gearbox help" role="group" aria-label="辅助">
       <button aria-pressed={autoGas} onClick={() => setAutoGas(!autoGas)}>
@@ -45,8 +45,13 @@ export function HelpPick() {
         入弯减速
       </button>
       <span>
-        {autoGas ? '松手也一直踩着油门' : REST ? '右下角自己按油门' : '油门自己按'}
+        {autoGas
+          ? `松手也一直踩着油门${DIFFICULTY[level].coast !== null ? '，得分 ×0.9' : ''}`
+          : REST
+            ? '右下角自己按油门'
+            : '油门自己按'}
         {ease ? '；急弯前自动收油点刹，漂移和喷氮气时不管' : '；急弯自己减速'}
+        {ease ? '，得分 ×0.9' : ''}
       </span>
     </div>
   )

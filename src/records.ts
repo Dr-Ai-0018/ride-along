@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { CFG } from './game/config'
 import { difficulties, isDifficulty } from './game/difficulty'
 import { SEATS } from './game/passengers'
-import { board, metrics, totals, type Legacy, type RunRecord } from './game/stats'
+import { RULE, board, metrics, totals, type Legacy, type RunRecord } from './game/stats'
 import { featIds, tally, type Medals } from './game/feats'
 import { WEATHER } from './game/weather'
 
@@ -30,6 +30,7 @@ export function validRun(r: unknown): r is RunRecord {
     (r.vehicle === 'fuel' || r.vehicle === 'electric') &&
     (r.gearbox === 'auto' || r.gearbox === 'manual' || r.gearbox === 'semi') &&
     (r.level === undefined || isDifficulty(r.level)) &&
+    (r.rule === undefined || count(r.rule)) &&
     typeof r.weather === 'string' &&
     (r.weather === 'auto' || Object.hasOwn(WEATHER, r.weather)) &&
     (r.reason === 'exit' || r.reason === 'clear' || r.reason === 'storm' || r.reason === 'crash') &&
@@ -75,10 +76,14 @@ export function trimRuns(input: readonly RunRecord[]) {
   if (sorted.length <= 300) return sorted
   const keep = new Set(
     difficulties.flatMap((level) =>
-      metrics.flatMap((key) => board(sorted, key, { level }, 5).map((row) => row.run)),
+      metrics.flatMap((key) =>
+        [RULE, 1].flatMap((rule) =>
+          board(sorted, key, { level, rule }, key === 'score' ? 5 : 2).map((row) => row.run),
+        ),
+      ),
     ),
   )
-  for (const key of metrics) for (const { run } of board(sorted, key)) keep.add(run)
+  for (const key of metrics) for (const { run } of board(sorted, key)) if (keep.size < 300) keep.add(run)
   for (const r of sorted) {
     if (keep.size === 300) break
     keep.add(r)
@@ -122,7 +127,7 @@ const encode = ({ runs, legacy, medals }: Book) => JSON.stringify({ v: 1, legacy
 function summary({ runs, legacy, medals }: Book) {
   const { best, km, beaten, escapes, sunrises, far, last, runs: count } = totals(runs, legacy)
   const career = { runs: count, km, beaten, escapes, sunrises, far, last }
-  return { best, career, medals: tally(runs, career, medals) }
+  return { best, career, medals: tally(runs, { ...career, far: legacy.far }, medals) }
 }
 interface RecordsState extends Omit<Book, 'medals'>, ReturnType<typeof summary> {
   saved: boolean
@@ -155,7 +160,11 @@ export const useRecords = create<RecordsState>((set, get) => {
     const runs = trimRuns(all)
     const retained = new Set(runs)
     const removed = current.filter((r) => !retained.has(r))
-    commit({ runs, legacy: removed.length ? baseline(totals(removed, legacy)) : legacy, medals: earned })
+    commit({
+      runs,
+      legacy: removed.length ? { ...baseline(totals(removed, legacy)), far: legacy.far } : legacy,
+      medals: earned,
+    })
     return runs.length - current.length + removed.length
   }
   return {

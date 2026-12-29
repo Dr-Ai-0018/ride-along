@@ -260,20 +260,22 @@ it('暂停和滑行不累计，慢动作按模拟时间，结算一次', async (
 
 it('难度分开排：老成绩算普通，简单的高分不顶掉普通的最好成绩', () => {
   const old = run(1, { score: 500 }),
-    easy = run(2, { score: 9000, level: 'easy' }),
-    hard = run(3, { score: 300, level: 'hard' }),
+    easy = run(2, { score: 9000, level: 'easy', rule: 2 }),
+    hard = run(3, { score: 300, level: 'hard', rule: 2 }),
     all = [old, easy, hard]
   expect(all.every(validRun)).toBe(true)
   expect(validRun({ ...old, level: 'nope' })).toBe(false)
   expect(rank(all, 'score', { level: 'normal' }).map((r) => r.run.id)).toEqual(['1'])
   const best = sumUp(all).best
   expect(best).toBe(500)
-  expect(bestAt('easy', all, best)).toBe(9000)
-  expect(place(run(4, { score: 400, level: 'hard' }), all, bestAt('hard', all, best), 0)).toMatchObject({
+  expect(bestAt('easy', all)).toBe(9000)
+  expect(place(run(4, { score: 400, level: 'hard', rule: 2 }), all, bestAt('hard', all), 0)).toMatchObject({
     rank: 1,
     record: true,
   })
-  const many = Array.from({ length: 400 }, (_, i) => run(1000 + i, { score: 10000 + i, level: 'easy' }))
+  const many = Array.from({ length: 400 }, (_, i) =>
+    run(1000 + i, { score: 10000 + i, level: 'easy', rule: 2 }),
+  )
   expect(trimRuns([hard, old, ...many]).map((r) => r.id)).toEqual(expect.arrayContaining(['1', '3']))
 })
 
@@ -281,4 +283,15 @@ it('通关写跑完，没通关才写停在哪', async () => {
   const { endOf } = await import('../src/session')
   expect(endOf({ reason: 'clear', where: '第 7 段' })).toBe('七段全跑完')
   expect(endOf({ reason: 'storm', where: '第 3 段' })).toBe('停在第 3 段')
+})
+
+it('旧版计分原样留着，不和新版比', () => {
+  const old = run(1, { score: 1264047, level: 'extreme', reason: 'clear', stretches: 7 }),
+    now = run(2, { score: 400, level: 'extreme', rule: 2 })
+  expect(validRun(old)).toBe(true)
+  expect(bestAt('extreme', [old])).toBe(0)
+  expect(place(now, [old], 0, 7)).toMatchObject({ rank: 1, record: true })
+  expect(rank([old, now], 'score', { rule: 1 }).map((r) => r.value)).toEqual([1264047])
+  const many = Array.from({ length: 400 }, (_, i) => run(1000 + i, { score: 9e6 + i, rule: 2 }))
+  expect(trimRuns([old, ...many]).some((r) => r.id === '1')).toBe(true)
 })

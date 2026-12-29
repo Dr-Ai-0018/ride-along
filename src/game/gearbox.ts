@@ -1,3 +1,4 @@
+import { award, once } from './scoring'
 import { wish } from './wish'
 import { CFG } from './config'
 import { clamp } from './rng'
@@ -37,7 +38,7 @@ export function shift(sim: Sim, dir: number) {
     sim.perfectAt[next] = sim.time
     sim.v += G.kick
     sim.nitro = Math.min(CFG.nitro.max, sim.nitro + G.nitro)
-    sim.score += G.points * sim.stake
+    if (once(sim, `shift${next}`)) award(sim, 'shift', G.points * sim.stake)
   }
   sim.events.push({ type: 'shift', perfect, gear: next })
 }

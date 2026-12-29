@@ -79,7 +79,7 @@ it('慢慢开着选，选完不会突然窜出去；能暂停，能下高速', a
   const { s, advance, choose, live, state, exitHighway } = await setup()
   while (state().phase === 'run') advance(1 / 60)
   live.input.throttle = -1
-  for (let i = 0; i < 90; i++) advance(1 / 60)
+  for (let i = 0; i < 180; i++) advance(1 / 60)
   const v = s.v
   expect(v).toBeLessThan(30)
   choose(state().offers[0]!)

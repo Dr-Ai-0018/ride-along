@@ -1,4 +1,5 @@
 import { CFG } from './config'
+import { difficulties, levelOf, type Difficulty } from './difficulty'
 import type { Career, RunRecord } from './stats'
 
 // 成就：只认本事和路程，不看用量，不做签到。每项五级，进度只增不减。
@@ -15,6 +16,13 @@ interface Feat {
 }
 const best = (runs: readonly RunRecord[], f: (r: RunRecord) => number) =>
   runs.reduce((m, r) => Math.max(m, f(r)), 0)
+/** 一把里的本事看难度：幼儿园最高到铜，简单最高到银。累计的不限。 */
+const CAPS: readonly { levels: readonly Difficulty[]; top: number }[] = [
+  { levels: difficulties, top: 3 },
+  { levels: difficulties.filter((l) => l !== 'kids'), top: 4 },
+  { levels: difficulties.filter((l) => l !== 'kids' && l !== 'easy'), top: 5 },
+]
+const LIFETIME = ['sunrise', 'storm', 'road']
 const DAYS = CFG.day.count
 const n0 = (n: number) => n.toLocaleString('en-US')
 
@@ -109,7 +117,20 @@ export const gradeOf = (id: FeatId, value: number) => FEATS[id].need.filter((n) 
 /** 旧进度和现有记录取高的那个，老记录被裁掉也不会掉级。 */
 export function tally(runs: readonly RunRecord[], career: Career, old: Partial<Medals> = {}): Medals {
   return Object.fromEntries(
-    featIds.map((id) => [id, Math.max(old[id] ?? 0, FEATS[id].of(runs, career))]),
+    featIds.map((id) => {
+      const of = (rs: readonly RunRecord[]) => FEATS[id].of(rs, career)
+      const got = LIFETIME.includes(id)
+        ? of(runs)
+        : Math.max(
+            ...CAPS.map(({ levels, top }) =>
+              Math.min(
+                of(runs.filter((r) => levels.includes(levelOf(r)))),
+                top === 5 ? Infinity : FEATS[id].need[top - 1]!,
+              ),
+            ),
+          )
+      return [id, Math.max(old[id] ?? 0, got)]
+    }),
   ) as Medals
 }
 /** 这一把升了哪几级，级别高的在前。 */

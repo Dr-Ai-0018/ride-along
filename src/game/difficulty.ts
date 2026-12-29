@@ -6,6 +6,7 @@ export type Difficulty = 'kids' | 'easy' | 'normal' | 'hard' | 'extreme' | 'hell
 export interface Rules {
   name: string
   how: string
+  /** 到手分乘多少。 */ rate: number
   armor: number
   /** 车流密度的倍数。 */ traffic: number
   /** 散车里货车占多少。 */ truck: number
@@ -26,6 +27,7 @@ export interface Rules {
 
 const normal: Rules = {
   name: '普通',
+  rate: 1,
   how: '车况 3 格，松手自动巡航',
   armor: CFG.car.armor,
   traffic: 1,
@@ -47,6 +49,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
   kids: {
     ...normal,
     name: '幼儿园',
+    rate: 0.2,
     how: '车况 6 格，车少，对手不撞你，过站时间暂停选人',
     armor: 6,
     traffic: 0.6,
@@ -60,6 +63,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
   easy: {
     ...normal,
     name: '简单',
+    rate: 0.5,
     how: '车况 4 格，车少一些，喷氮气撞货车不断连击',
     armor: 4,
     traffic: 0.8,
@@ -72,6 +76,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
   hard: {
     ...normal,
     name: '困难',
+    rate: 1.8,
     how: '车更多，沙暴更快，边开边选人',
     traffic: 1.12,
     truck: 0.2,
@@ -84,6 +89,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
   extreme: {
     ...normal,
     name: '极难',
+    rate: 2.8,
     how: '车况 2 格，过站不修车；对手成对来，左右包夹',
     armor: 2,
     traffic: 1.16,
@@ -102,6 +108,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
   hell: {
     ...normal,
     name: '地狱',
+    rate: 4.5,
     how: '车况只有 1 格，过站不修车；车最多，第一段就包夹',
     armor: 1,
     traffic: 1.3,
@@ -121,6 +128,18 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
 /** 油门怎么踩；自动巡航的没有这句。 */
 export const pedalOf = (r: Rules) =>
   r.coast === null ? '' : r.coast ? '油门自己踩，松手掉速' : '油门自己踩，松手会停'
+/** 自己多操心就多拿：换挡自己来加分，开辅助少拿。电车没有挡位。 */
+export const HANDS = { auto: 1, semi: 1.2, manual: 1.5, help: 0.9 } as const
+export const handsOn = (s: {
+  vehicle: string
+  gearbox: 'auto' | 'semi' | 'manual'
+  ease: boolean
+  autoGas: boolean
+  rules: Rules
+}) =>
+  (s.vehicle === 'electric' ? 1 : HANDS[s.gearbox]) *
+  (s.ease ? HANDS.help : 1) *
+  (s.autoGas && s.rules.coast !== null ? HANDS.help : 1) // 普通以下本来就自动巡航，不算辅助
 export const difficulties = Object.keys(DIFFICULTY) as Difficulty[]
 export const isDifficulty = (x: unknown): x is Difficulty =>
   typeof x === 'string' && Object.hasOwn(DIFFICULTY, x)

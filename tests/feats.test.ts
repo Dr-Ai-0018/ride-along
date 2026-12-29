@@ -105,3 +105,26 @@ it('四十连以内的得分倍率和以前一样', () => {
   s.combo = 100
   expect(s.comboBonus).toBeCloseTo(8.2)
 })
+
+it('幼儿园最高拿铜，简单最高拿银，普通起不限，两种难度各开一种车也算', () => {
+  const at = (level: 'kids' | 'easy' | 'hard', vehicle: 'fuel' | 'electric' = 'fuel') =>
+      ({
+        ...({
+          combo: 154,
+          stretches: 7,
+          reason: 'clear',
+          score: 9e6,
+          threads: 0,
+          drifts: 0,
+          beaten: 0,
+        } as object),
+        level,
+        vehicle,
+      }) as RunRecord,
+    none = { runs: 1, km: 0, beaten: 0, escapes: 0, sunrises: 0, far: 0, last: null },
+    grade = (rs: RunRecord[], id: 'combo' | 'both') => gradeOf(id, tally(rs, none)[id])
+  expect((['kids', 'easy', 'hard'] as const).map((l) => grade([at(l)], 'combo'))).toEqual([3, 4, 5])
+  expect(tally([at('hard')], none).combo).toBe(154)
+  expect(tally([at('kids')], none, { combo: 100 }).combo).toBe(100)
+  expect(grade([at('kids'), at('hard', 'electric')], 'both')).toBe(3)
+})

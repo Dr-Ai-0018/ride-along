@@ -67,6 +67,7 @@ const NOTE = {
   halt: '时间暂停了，慢慢选',
   safe: '照常开就行，选好之前路上不来车',
   live: '路上的车和沙暴都是真的，早点选好',
+  late: '选好之前不计分，车和沙暴都是真的',
   aim: '读完就定，中途能换',
   done: '选好了，过站前还能换',
 }
@@ -74,6 +75,7 @@ const NOTE = {
 export function Stop() {
   const { phase, offers, choice, aiming, hud, day, seated, route } = useGame(),
     waiting = phase === 'station',
+    { rate } = live.sim,
     { stop } = live.sim.rules
   if (!offers.length || (phase !== 'station' && phase !== 'run')) return null
   const [next] = route[day + 1]!.weather,
@@ -109,12 +111,14 @@ export function Stop() {
       >
         <kbd>0</kbd>
         {aiming === 'exit' && <Bar />}
-        <strong>下高速，带走 {num(hud.score + (stop === 'live' ? hud.pot : 0))}</strong>
+        <strong>下高速，带走 {num((hud.score + (!waiting ? hud.pot : 0)) * rate)}</strong>
         <span>
-          出站得分 ×{stake}，撞没了只剩 {num(hud.score * CFG.stake.crashKeep)}
+          出站得分 ×{stake}，撞没了只剩 {num(hud.score * CFG.stake.crashKeep * rate)}
         </span>
       </button>
-      <p className="note">{NOTE[aiming ? 'aim' : choice ? 'done' : stop]}</p>
+      <p className="note">
+        {NOTE[aiming ? 'aim' : choice ? 'done' : stop === 'live' && waiting ? 'late' : stop]}
+      </p>
     </section>
   )
 }

@@ -136,7 +136,7 @@ function Over({ say }: { say: () => void }) {
       <p className="hero n">{num(r.kept)}</p>
       <p className="lead">
         {lost
-          ? `路上攒了 ${num(r.raw)}，没到站只保留 35%。`
+          ? `没到站，只保留 35%。`
           : r.reason === 'clear'
             ? '跑完全程，奖励 ×1.5。'
             : `开完 ${r.days} 段后下了高速。`}
@@ -172,6 +172,19 @@ function Over({ say }: { say: () => void }) {
         )}
         {r.sawSunrise && <span>这一程，我们看到了日出。</span>}
         {r.reason !== 'clear' && <span>{endOf(r)}</span>}
+      </p>
+      <p className="sum">
+        路上 {num(r.raw)}
+        {r.reason !== 'exit' && ` × ${r.reason === 'clear' ? '通关 1.5' : '没到站 0.35'}`} ×{' '}
+        {DIFFICULTY[r.level].name} {DIFFICULTY[r.level].rate}
+        {r.hands !== 1 && ` × 操作 ${Math.round(r.hands * 100) / 100}`}
+      </p>
+      <p className="sum">
+        {r.parts.slice(0, 6).map((p) => (
+          <span key={p.from}>
+            {p.from} <b className="n">{num(p.points)}</b>
+          </span>
+        ))}
       </p>
       <dl className="stats">
         <div>

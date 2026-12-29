@@ -1,4 +1,4 @@
-import { DIFFICULTY, type Rules } from './difficulty'
+import { handsOn, DIFFICULTY, type Rules } from './difficulty'
 import { clockAt, goldenMultiplier, isNight, SUNRISE } from './daylight'
 import { dayTraffic, type Habit, type Member, type Usage } from './usage'
 import type { Can, GameEvent, Input, Vehicle, Wreck, WreckNote } from './types'
@@ -24,7 +24,7 @@ import { drive, settleYaw } from './driving'
 import { pullOut, spawn, moveTraffic, type Flock } from './traffic'
 import { pincer } from './pincer'
 import { driveRival } from './rival'
-import { bank } from './scoring'
+import { award, bank, emptyLedger, total } from './scoring'
 import { collide } from './contact'
 import { deliver, pickups } from './supply'
 import { chase } from './storm'
@@ -63,7 +63,8 @@ export class Sim {
   comboLeft = 0
   bestCombo = 0
   invulnerable = 0
-  score = 0
+  /** 这段路已经领过的一次性得分。 */ given = new Set<string>()
+  /** 每种来源各得了多少，只由 award 写。 */ ledger = emptyLedger()
   banked = 0
   storm: number = CFG.storm.start
   /** 被沙暴吞了多深，到 1 就输；rescued 是这段路的救命氮气给过没有。 */ engulf = 0
@@ -95,6 +96,8 @@ export class Sim {
   regenLoss = 0
   exitUntil = 0
   gearbox: Gearbox = 'auto'
+  /** 自动油门开没开，只影响得分。 */ autoGas = false
+  /** 这把操作倍率最低的时候，中途切手动不多给。 */ hands = Infinity
   gear = 1
   clutch = false
   handbrake = false
@@ -184,6 +187,17 @@ export class Sim {
     return tierOf(this.combo)
   }
   /** 这串连击现在断掉能拿到多少。 */
+  /** 结算倍率：难度乘操作。 */
+  get rate() {
+    return this.rules.rate * Math.min(this.hands, handsOn(this))
+  }
+  get score() {
+    return total(this.ledger)
+  }
+  /** 过了站还没选人：这段路不进分，连击不涨也不掉。 */
+  get closed() {
+    return this.safe || this.waiting
+  }
   get potValue() {
     return this.tier > 0 ? this.pot * (1 + this.heat * CFG.pot.perTier) : 0
   }
@@ -216,7 +230,9 @@ export class Sim {
     this.charge = this.power = this.regenLoss = this.exitUntil = 0
     this.sawSunrise = false
     this.goldenUntil = 0
-    this.score = this.pot = this.near = this.smashed = this.beaten = this.time = 0
+    this.hands = Infinity
+    this.ledger = emptyLedger()
+    this.pot = this.near = this.smashed = this.beaten = this.time = 0
     this.combo = this.bestCombo = this.engulf = this.lastRepair = this.meteorAt = this.tapAt = 0
     this.lastNear = { side: 0, at: -9 }
     this.spentAt = this.hurtUntil = this.cutAt = -9
@@ -302,6 +318,7 @@ export class Sim {
     this.flock = null
     this.spawnAt = this.s + 130
     this.cansLeft = CFG.cans.perDay
+    this.given.clear()
     this.nextCan = this.s + 170
     this.gear = 1
     this.clutch = this.handbrake = false
@@ -325,7 +342,7 @@ export class Sim {
       ? makeQuest(this.seated[Math.floor(this.luck() * this.seated.length)]!, day)
       : null
     this.rivalsLeft =
-      1 + (day >= 2 ? 1 : 0) + (day >= 5 ? 1 : 0) + STRETCH[this.stretch].extra + this.rules.foes
+      1 + (day >= 1 ? 1 : 0) + (day >= 4 ? 1 : 0) + STRETCH[this.stretch].extra + this.rules.foes
     this.rivalAt = this.dayStart + this.dayLength * (CFG.rival.from + this.luck() * CFG.rival.spread)
     const to = this.themeOf(day)
     if (!roll || day === 0 || this.laid !== day)
@@ -469,7 +486,7 @@ export class Sim {
     this.armor = Math.min(this.armorMax, this.armor + 1)
     this.nitro = CFG.nitro.max
     const points = Math.round(800 * this.stake)
-    this.score += points
+    award(this, 'sunrise', points)
     this.events.push({ type: 'sunrise', points })
   }
 
@@ -480,7 +497,7 @@ export class Sim {
     for (const o of this.vehicles) o.passed = true
   }
   private cross(dt: number, input: Input) {
-    const { nitro, score, pot, combo, comboLeft } = this
+    const { nitro, pot, combo, comboLeft } = this
     this.time += dt
     this.invulnerable = Math.max(this.invulnerable, 0.3)
     this.foresee()
@@ -491,7 +508,7 @@ export class Sim {
     moveTraffic(this, dt)
     collide(this)
     // 选多久都一样：分数、奖金、连击不动，氮气只会用掉
-    Object.assign(this, { score, pot, combo, comboLeft, nitro: Math.min(nitro, this.nitro) })
+    Object.assign(this, { pot, combo, comboLeft, nitro: Math.min(nitro, this.nitro) })
   }
   step(dt: number, input: Input, preview = false) {
     if (this.dead) return
@@ -501,7 +518,10 @@ export class Sim {
     weathering(this)
     const before = this.clock
     drive(this, dt, input)
-    if (!preview) this.daylight(before)
+    if (!preview) {
+      this.hands = Math.min(this.hands, handsOn(this))
+      this.daylight(before)
+    }
     spawn(this)
     driveRival(this, dt)
     pincer(this)

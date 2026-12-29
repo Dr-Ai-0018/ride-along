@@ -81,6 +81,7 @@ export function RunHud({ roster }: { roster: Member[] }) {
       <div className="score">
         <b className="n">{hud.score.toLocaleString('en-US')}</b>
         <span>当前得分 ×{Math.round(hud.stake * 100) / 100}</span>
+        {live.sim.rate !== 1 && <small>结算再乘 {Math.round(live.sim.rate * 100) / 100}</small>}
         {goldenMultiplier(hud.clock) > 1 && <small>金色时刻 ×1.3</small>}
         <div className={`streak ${hud.combo > 1 ? 'on' : ''}`}>
           <b

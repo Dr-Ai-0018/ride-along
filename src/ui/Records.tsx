@@ -1,5 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { board, dayKey, METRICS, metrics, totals, type Metric, type Filters } from '../game/stats'
+import {
+  board,
+  dayKey,
+  METRICS,
+  RULE,
+  ruleOf,
+  metrics,
+  totals,
+  type Metric,
+  type Filters,
+} from '../game/stats'
 import { DIFFICULTY, difficulties, type Difficulty } from '../game/difficulty'
 import { useGame } from '../session'
 import { useRecords } from '../records'
@@ -112,7 +122,9 @@ export function Records({ onClose, medals = false }: { onClose: () => void; meda
   const [picked, setLevel] = useState<Difficulty>(useGame.getState().level)
   const level = daily ? 'normal' : picked // 今日之路固定普通
   const today = dayKey(new Date())
-  const rows = board(runs, key, { level, vehicle, ...(daily ? { road: 'daily', dayKey: today } : {}) })
+  const [old, setOld] = useState(false)
+  const rule = key === 'score' ? (old ? 1 : RULE) : undefined
+  const rows = board(runs, key, { level, rule, vehicle, ...(daily ? { road: 'daily', dayKey: today } : {}) })
   const m = METRICS[key]
   useLayoutEffect(() => {
     const node = dialog.current!
@@ -186,6 +198,16 @@ export function Records({ onClose, medals = false }: { onClose: () => void; meda
                 </button>
               ))}
             </div>
+            {key === 'score' && runs.some((r) => ruleOf(r) === 1) && (
+              <div role="group" aria-label="计分版本">
+                <button aria-pressed={!old} onClick={() => setOld(false)}>
+                  现在的计分
+                </button>
+                <button aria-pressed={old} onClick={() => setOld(true)}>
+                  旧版计分
+                </button>
+              </div>
+            )}
           </nav>
           <section>
             <article>

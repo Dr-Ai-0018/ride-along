@@ -22,6 +22,7 @@ export function Medals() {
           .reverse()
           .join('　')}
       </p>
+      <p>幼儿园最高到铜，简单最高到银，普通起能拿金。累计的三项不限。</p>
       <ul>
         {featIds.map((id, i) => {
           const f = FEATS[id],

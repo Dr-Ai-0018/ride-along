@@ -5,6 +5,8 @@ import {
   completed,
   dailySeed,
   dayKey,
+  RULE,
+  ruleOf,
   takeHome,
   type Career,
   type Road,
@@ -18,7 +20,7 @@ import { clockText } from './game/daylight'
 import { CFG, type Gearbox, type VehicleType } from './game/config'
 import { makeOffers, seat, type Offer, type Passenger, type Quest } from './game/passengers'
 import { makeRng } from './game/rng'
-import { bank } from './game/scoring'
+import { SOURCES, SOURCE_NAME } from './game/scoring'
 import { Sim } from './game/sim'
 import { THEMES, planRoute } from './game/themes'
 import { planStretch, type Stretch } from './game/stretch'
@@ -44,6 +46,8 @@ export interface Result {
   /** 试车版，不记成绩。 */ trial: boolean
   kept: number
   raw: number
+  /** 操作倍率，见 handsOn。 */ hands: number
+  /** 分从哪来，多的在前。 */ parts: { from: string; points: number }[]
   reason: 'crash' | 'storm' | 'exit' | 'clear'
   sawSunrise: boolean
   days: number
@@ -465,6 +469,7 @@ function enterDay(o: Offer | null) {
     log = newLog()
   }
   live.sim.gearbox = get().gearbox
+  live.sim.autoGas = get().autoGas
   live.sim.startDay(d, d === 0 && (daily || !ramped) ? true : 'roll')
   ramped = true
   if (phase === 'pick') letGo()
@@ -483,7 +488,7 @@ function enterDay(o: Offer | null) {
 function finish(reason: Result['reason']) {
   const s = live.sim,
     raw = Math.round(s.score),
-    kept = takeHome(raw, reason),
+    kept = takeHome(s.score, reason, s.rate),
     days = completed(s.day, reason)
   const { road, career: c } = get()
   const run: RunRecord = {
@@ -496,6 +501,7 @@ function finish(reason: Result['reason']) {
     vehicle: s.vehicle,
     gearbox: s.gearbox,
     level: playing(),
+    rule: RULE,
     weather: s.weatherPick,
     reason,
     score: kept,
@@ -517,11 +523,11 @@ function finish(reason: Result['reason']) {
     passengers: get().seated.map((p) => p.member.id),
     best: log.top,
   }
-  const { runs, add, medals: before, best: normalBest } = useRecords.getState(),
+  const { runs, add, medals: before } = useRecords.getState(),
     // 和上一把比，也只比同一难度的
-    same = runs.find((r) => levelOf(r) === playing()),
-    last = same?.score ?? (runs.length ? null : c.last),
-    previous = bestAt(playing(), runs, normalBest)
+    same = runs.find((r) => levelOf(r) === playing() && ruleOf(r) === RULE),
+    last = same?.score ?? null,
+    previous = bestAt(playing(), runs)
   const { rank, record, improvements } = placement(run, runs, previous, c.far),
     trial = s.tyre // 试车版手感不同，不进里程册，也不算成就
   if (!trial) add(run)
@@ -548,6 +554,10 @@ function finish(reason: Result['reason']) {
       saved,
       kept,
       raw,
+      hands: s.rate / s.rules.rate,
+      parts: SOURCES.map((k) => ({ from: SOURCE_NAME[k], points: Math.round(s.ledger[k]) }))
+        .filter((p) => p.points > 0)
+        .sort((a, b) => b.points - a.points),
       reason,
       days,
       near: s.near,
@@ -583,7 +593,6 @@ export function aim(o: Offer | 'exit') {
 }
 export const exitHighway = () => {
   if (get().phase === 'station') {
-    if (live.sim.waiting) bank(live.sim) // 过站后路上又攒的奖金一起带走
     finish('exit')
   } else if (get().phase === 'run' && get().offers.length) set({ choice: 'exit', aiming: null })
 }
@@ -629,6 +638,7 @@ export const setLevel = (level: Difficulty) => {
 /** 手机默认开，键盘默认关。 */
 export const setAutoGas = (autoGas: boolean) => {
   save('nc:autogas', autoGas)
+  live.sim.autoGas = autoGas
   set({ autoGas })
   letGo()
 }
@@ -652,9 +662,9 @@ export const setVehicle = (vehicle: VehicleType) => {
 
 /** 自动挡和手动挡随时可换，开着车也行。 */
 export const GEARBOX: { id: Gearbox; name: string; how: string }[] = [
-  { id: 'auto', name: '自动挡', how: '油门一路加到最高挡；刹停后继续按住就倒车' },
-  { id: 'semi', name: '手自一体', how: '自己升降挡，不用踩离合；转速到绿区再升有奖励' },
-  { id: 'manual', name: '手动挡', how: '踩住离合再升降挡；空挡和倒挡也要自己挂' },
+  { id: 'auto', name: '自动挡', how: '油门一路加到最高挡；刹停后继续按住就倒车。得分 ×1' },
+  { id: 'semi', name: '手自一体', how: '自己升降挡，不用踩离合；转速到绿区再升有奖励。得分 ×1.2' },
+  { id: 'manual', name: '手动挡', how: '踩住离合再升降挡；空挡和倒挡也要自己挂。得分 ×1.5' },
 ]
 export const setGearbox = (gearbox: Gearbox) => {
   save('nc:gearbox', gearbox)
@@ -1050,7 +1060,7 @@ export function advance(raw: number) {
       const before = s.s
       const speed = Math.abs(s.v) * 3.6
       s.step(h, live.input)
-      if (!s.safe) {
+      if (!s.closed) {
         log.meters += s.s - before
         log.seconds += h
         log.topSpeed = Math.max(log.topSpeed, speed, Math.abs(s.v) * 3.6)

@@ -14,6 +14,8 @@ export interface RunRecord {
   gearbox: Gearbox
   /** 难度；分难度之前的老记录没有，算普通。 */
   level?: Difficulty
+  /** 哪一版计分；没有就是旧版，和新版不能比。 */
+  rule?: number
   weather: WeatherPick
   reason: 'exit' | 'clear' | 'crash' | 'storm'
   score: number
@@ -47,6 +49,9 @@ export interface Career {
   last: number | null
 }
 
+/** 现在的计分版本。改了会影响得分的数值就加一。 */
+export const RULE = 2
+export const ruleOf = (r: Pick<RunRecord, 'rule'>) => r.rule ?? 1
 export type Legacy = Career & { seconds: number; best: number }
 export const dayKey = (date: Date) =>
   [
@@ -62,7 +67,9 @@ const finishFactor = {
   crash: CFG.stake.crashKeep,
   storm: CFG.stake.crashKeep,
 }
-export const takeHome = (raw: number, reason: RunRecord['reason']) => Math.round(raw * finishFactor[reason])
+/** 到手分 = 路上得分 × 结局 × 难度和操作，只在这里取整一次。 */
+export const takeHome = (raw: number, reason: RunRecord['reason'], rate = 1) =>
+  Math.round(raw * finishFactor[reason] * rate)
 export const completed = (day: number, reason: RunRecord['reason']) =>
   day + Number(reason === 'exit' || reason === 'clear')
 
@@ -78,7 +85,7 @@ export const METRICS = {
   score: metric(
     '到手分',
     '分',
-    `下高速拿全分，通关乘 ${finishFactor.clear}，撞毁或被沙暴吞没保留 ${finishFactor.crash * 100}%。未入账的奖金不计。`,
+    `下高速拿全分，通关乘 ${finishFactor.clear}，撞毁或被沙暴吞没保留 ${finishFactor.crash * 100}%，再乘难度和操作的倍率。未入账的奖金不计。`,
     (r) => r.score,
   ),
   km: metric('开了多远', '公里', '驾驶时的净前进里程，倒车会扣回。', (r) => r.km, 3),
@@ -93,7 +100,7 @@ export const METRICS = {
 }
 export type Metric = keyof typeof METRICS
 export const metrics = Object.keys(METRICS) as Metric[]
-export type Filters = Partial<Pick<RunRecord, 'road' | 'vehicle' | 'dayKey' | 'level'>>
+export type Filters = Partial<Pick<RunRecord, 'road' | 'vehicle' | 'dayKey' | 'level' | 'rule'>>
 
 // 同值按结算时间先后展示，名次并列且跳号（1、1、3），上限按条数。
 export function board(runs: readonly RunRecord[], key: Metric, filter: Filters = {}, limit = 10) {
@@ -103,6 +110,7 @@ export function board(runs: readonly RunRecord[], key: Metric, filter: Filters =
     .filter(
       (r) =>
         (!filter.vehicle || filter.vehicle === r.vehicle) &&
+        (!filter.rule || filter.rule === ruleOf(r)) &&
         (!filter.level || filter.level === levelOf(r)) &&
         (!filter.road || filter.road === r.road) &&
         (!filter.dayKey || filter.dayKey === r.dayKey),
@@ -116,10 +124,11 @@ export function board(runs: readonly RunRecord[], key: Metric, filter: Filters =
 }
 
 export function placement(run: RunRecord, runs: readonly RunRecord[], previous: number, far: number) {
-  // 只和同一难度的比
+  // 只和同一难度的比，分数还要同一版计分
   const level = levelOf(run)
   runs = runs.filter((r) => levelOf(r) === level)
-  const rank = board([...runs, run], 'score', {}, runs.length + 1).find((row) => row.run === run)!.rank
+  const peers = runs.filter((r) => ruleOf(r) === ruleOf(run))
+  const rank = board([...peers, run], 'score', {}, peers.length + 1).find((row) => row.run === run)!.rank
   const record = run.score > previous
   const improvements = metrics
     .filter((key) => {
@@ -165,7 +174,7 @@ export function totals(runs: readonly RunRecord[], legacy: Partial<Legacy> = {})
     sum.beaten += r.beaten
     sum.escapes += r.escapes
     sum.sunrises += Number(r.sunrise)
-    if (levelOf(r) === 'normal') sum.best = Math.max(sum.best, r.score) // 旧的最高分属于普通，别的难度另算
+    if (levelOf(r) === 'normal' && ruleOf(r) === 1) sum.best = Math.max(sum.best, r.score) // 旧的最高分属于普通，别的难度另算
     sum.far = Math.max(sum.far, r.stretches)
     if (r.at >= latest) {
       latest = r.at
@@ -182,9 +191,9 @@ export function totals(runs: readonly RunRecord[], legacy: Partial<Legacy> = {})
   }
 }
 
-/** 某一难度的最高分；普通要算上没有明细的老成绩。 */
-export const bestAt = (level: Difficulty, runs: readonly RunRecord[], normal: number) =>
-  level === 'normal' ? normal : Math.max(0, ...runs.filter((r) => levelOf(r) === level).map((r) => r.score))
+/** 某一难度的最高分，只算现在这版计分。 */
+export const bestAt = (level: Difficulty, runs: readonly RunRecord[]) =>
+  Math.max(0, ...runs.filter((r) => levelOf(r) === level && ruleOf(r) === RULE).map((r) => r.score))
 
 export const trend = (runs: readonly RunRecord[], n: number) =>
   [...runs]

@@ -1,7 +1,7 @@
 import { CFG } from './config'
 import { die } from './ending'
 import { clamp } from './rng'
-import { addCombo } from './scoring'
+import { addCombo, award, once } from './scoring'
 import type { Sim } from './sim'
 
 // 身后的沙暴：越近越看不清路，追上了先被吞进去，冲不出来才算输。
@@ -33,9 +33,8 @@ export function chase(sim: Sim, dt: number) {
   sim.engulf = Math.max(0, sim.engulf - dt / 3)
   if (sim.swallowed && sim.storm > C.clear) {
     sim.swallowed = false
-    const pts = C.points * sim.stake
-    sim.score += pts
+    const pts = !sim.closed && once(sim, 'escape') ? award(sim, 'escape', C.points * sim.stake) : 0
     addCombo(sim, 2)
-    sim.events.push({ type: 'escape', points: Math.round(pts) })
+    if (!sim.closed) sim.events.push({ type: 'escape', points: Math.round(pts) })
   }
 }
