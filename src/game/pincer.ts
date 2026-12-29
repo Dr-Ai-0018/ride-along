@@ -56,7 +56,7 @@ export function pincer(sim: Sim) {
   }
   if (foes.some((o) => o.rival.move || o.rival.stun > 0) || sim.time < sim.pincerAt) return stop(sim, foes)
   // 凑不成就先算了，各打各的，过几秒再试。
-  if (sim.time > sim.pincerAt + 12) {
+  if (sim.time > sim.pincerAt + 12 * sim.rules.itch) {
     sim.pincerAt = sim.time + 3
     return stop(sim, foes)
   }
@@ -73,7 +73,7 @@ export function pincer(sim: Sim) {
   }
   const ready = sim.team === 'box' ? box(sim, p!, q!) : flank(sim, p!, q!)
   if (!ready) return
-  sim.pincerAt = sim.time + CFG.pincer.rest
+  sim.pincerAt = sim.time + CFG.pincer.rest * sim.rules.itch
   sim.events.push({ type: sim.team })
   stop(sim, foes)
 }

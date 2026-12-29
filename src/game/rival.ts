@@ -39,7 +39,7 @@ export function makeRival(sim: Sim): Rival {
     boosting: false,
     stun: 0,
     cool: 0,
-    itch: 3 + r() * 2 + Math.max(0, 1.5 - sim.day), // 头两天的来得慢半拍
+    itch: (3 + r() * 2 + Math.max(0, 1.5 - sim.day)) * sim.rules.itch, // 头两天的来得慢半拍
     move: null,
     push: 0,
     ahead: false,
@@ -118,7 +118,7 @@ function attack(sim: Sim, o: Vehicle, r: Rival, dt: number, lead: number) {
       }
     } else if ((m.go -= dt) <= 0) {
       r.move = null
-      r.itch = 3.4 - r.ram * 1.5 + sim.luck()
+      r.itch = (3.4 - r.ram * 1.5 + sim.luck()) * sim.rules.itch
     }
     return
   }
@@ -275,6 +275,9 @@ export function driveRival(sim: Sim, dt: number) {
       engine = r.engine + today - (bendy ? CFG.turn.rival * (1.15 - r.corner * 0.9) : 0),
       flat = 200
     let want = lead > 45 ? engine - 7 : engine
+    // 高难度的冲到前面不急着跑远，收着油等你，快到终点再全力冲。
+    const linger = sim.rules.graze > 0 && r.state === 'race' && lead > 18 && r.finish - o.s > 260
+    if (linger) want = clamp(sim.v - 5, 30, engine)
     if (post && !r.ahead && r.stun <= 0 && Math.abs(lead) < 60 && r.state !== 'done')
       want = Math.max(24, sim.v - (lead - postLead(sim, o, post)) * 1.6)
     else if (r.state === 'chase') {
@@ -288,7 +291,7 @@ export function driveRival(sim: Sim, dt: number) {
     } else if (m?.kind === 'block') want = braking ? 14 : Math.max(24, sim.v - (lead - 12) * 1.2)
     else if (m?.kind === 'rear') want = rear ? flat : Math.max(24, sim.v - (lead + 14) * 1.6)
     else if (m) want = Math.max(24, sim.v - lead * 1.6)
-    else if (r.boosting || (lead < 3 && r.nitro > 45)) want = lead > 22 ? engine : flat
+    else if (!linger && (r.boosting || (lead < 3 && r.nitro > 45))) want = lead > 22 ? engine : flat
     if (r.stun > 0) want = Math.min(want, Math.max(20, sim.v - 12))
     if (open < 12) want = Math.min(want, o.v - 10)
 
@@ -297,7 +300,7 @@ export function driveRival(sim: Sim, dt: number) {
       r.nitro = Math.max(0, r.nitro - CFG.nitro.drain * dt)
       if (r.nitro <= 0 || want <= engine || (!rear && (open < 26 || bendy))) r.boosting = false
     } else {
-      r.nitro = Math.min(100, r.nitro + (6 + r.gas * 10) * dt)
+      r.nitro = Math.min(100, r.nitro + (6 + r.gas * 10) * sim.rules.gas * dt)
       if (want > engine + 2 && (rear || (r.nitro > 30 && open > 40 && !bendy))) r.boosting = r.nitro > 0
     }
     const reach = Math.min(want, r.boosting ? S.boost + today : engine),
@@ -313,6 +316,12 @@ export function driveRival(sim: Sim, dt: number) {
           o.v = Math.min(o.v, q.v)
         }
       }
+    // 贴着别的车超过去就攒氮气，跟你擦车一个道理。
+    if (sim.rules.graze && !r.boosting)
+      for (const q of sim.vehicles)
+        if (q !== o && !q.rival && !q.fly && q.s > o.s && q.s <= o.s + go)
+          if (Math.abs(q.x - o.x) < SIZE[q.kind].w + CFG.car.halfW + CFG.combo.graze)
+            r.nitro = Math.min(100, r.nitro + CFG.nitro.near * sim.rules.graze)
     o.s += go
     if (lead > 6 && !o.wasAhead) {
       o.wasAhead = true
@@ -322,11 +331,11 @@ export function driveRival(sim: Sim, dt: number) {
     if (r.state === 'chase' && (r.ahead ? lead < 60 : lead > -9)) {
       r.state = 'race'
       r.ahead = false
-      r.finish = Math.min(sim.s + R.race, end - 30)
+      r.finish = Math.min(sim.s + sim.rules.race, end - 30)
       sim.events.push({ type: 'rival', stage: 'race', name: r.name, color: r.color, points: 0 })
     } else if (r.state === 'race' && Math.max(sim.s, o.s) >= r.finish)
       settle(sim, r, sim.s >= o.s ? 'win' : 'lose')
-    else if (r.state !== 'done' && lead < -R.gone) settle(sim, r, r.state === 'race' ? 'win' : 'gone')
+    else if (r.state !== 'done' && lead < -sim.rules.gone) settle(sim, r, r.state === 'race' ? 'win' : 'gone')
   }
 }
 
@@ -334,7 +343,7 @@ export function settle(sim: Sim, r: Rival, stage: 'win' | 'lose' | 'ko' | 'gone'
   if (r.state === 'done') return
   r.state = 'done'
   r.move = r.plan = r.post = null
-  sim.rivalAt = sim.s + CFG.rival.rest[0] + sim.luck() * CFG.rival.rest[1]
+  sim.rivalAt = sim.s + (CFG.rival.rest[0] + sim.luck() * CFG.rival.rest[1]) * sim.rules.rest
   const pts =
     stage === 'lose' || stage === 'gone'
       ? 0

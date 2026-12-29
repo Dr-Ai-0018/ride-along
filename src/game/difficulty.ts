@@ -24,6 +24,12 @@ export interface Rules {
   stop: 'halt' | 'safe' | 'live'
   /** 两个对手一起来时会哪些配合：pincer 左右包夹，box 一前一后。 */ team: ('pincer' | 'box')[]
   /** 对手的发动机快多少，米每秒。 */ engine: number
+  /** 对手擦车能攒几成氮气，1 就跟你一样多。 */ graze: number
+  /** 对手落后多远才算甩掉，米。 */ gone: number
+  /** 追上你以后要比多远，米。 */ race: number
+  /** 对手隔多久动一次手，按普通档的几成算。 */ itch: number
+  /** 对手自己回氮气的快慢，按普通档的几倍算。 */ gas: number
+  /** 甩掉一拨后，隔多久来下一拨，按普通档的几成算。 */ rest: number
   /** 堵在前面的会不会故意急刹。 */ brake: boolean
 }
 
@@ -46,6 +52,12 @@ const normal: Rules = {
   pair: 0.45,
   team: [],
   engine: 0,
+  graze: 0,
+  gone: CFG.rival.gone,
+  rest: 1,
+  race: CFG.rival.race,
+  itch: 1,
+  gas: 1,
   brake: true,
   stop: 'safe',
 }
@@ -97,7 +109,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     ...normal,
     name: '极难',
     rate: 2.8,
-    how: '车况 2 格，过站不修车；对手成对来，左右包夹、前后夹击',
+    how: '车况 2 格，过站不修车；对手成对来，左右包夹、前后夹击，会擦车攒氮气',
     armor: 2,
     traffic: 1.16,
     truck: 0.2,
@@ -110,14 +122,20 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     pairFrom: 0,
     pair: 0.7,
     team: ['pincer', 'box'],
-    engine: 3,
+    engine: 5,
+    race: 1300,
+    itch: 0.8,
+    gas: 1.2,
+    graze: 0.7,
+    gone: 200,
+    rest: 0.8,
     stop: 'live',
   },
   hell: {
     ...normal,
     name: '地狱',
     rate: 4.5,
-    how: '车况只有 1 格，过站不修车；车最多，第一段就包夹',
+    how: '车况只有 1 格，过站不修车；车最多，第一段就包夹，对手车快、咬得久',
     armor: 1,
     traffic: 1.3,
     truck: 0.25,
@@ -130,7 +148,13 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     pairFrom: 0,
     pair: 0.85,
     team: ['pincer', 'box'],
-    engine: 4,
+    engine: 9,
+    race: 1800,
+    itch: 0.6,
+    gas: 1.5,
+    graze: 1,
+    gone: 260,
+    rest: 0.5,
     stop: 'live',
   },
 }

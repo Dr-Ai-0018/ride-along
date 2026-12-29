@@ -29,6 +29,7 @@ import { tagOf } from './game/rival'
 import type { GameEvent, Input, Rival, WreckNote } from './game/types'
 import { assignHabits, demoUsage, type Member, type Usage } from './game/usage'
 import { WEATHER, forecast, weatherName, turnTo, type Weather, type WeatherPick } from './game/weather'
+import { jot, rewind, watch } from './tape'
 
 export type Phase = 'menu' | 'wall' | 'pick' | 'run' | 'station' | 'over'
 export interface Popup {
@@ -400,6 +401,7 @@ function popup(p: Omit<Popup, 'id'>) {
 }
 export function startRun(road: Road = 'free') {
   runDay = dayKey(new Date())
+  rewind()
   const daily = road === 'daily'
   const old = daily ? null : mine(),
     notes = [...FRIEND_WRECKS, ...(old ? [{ ...old, mine: true }] : [])]
@@ -1086,13 +1088,17 @@ export function advance(raw: number) {
       const before = s.s
       const speed = Math.abs(s.v) * 3.6
       s.step(h, live.input)
+      watch(s, live.input)
       if (!s.closed) {
         log.meters += s.s - before
         log.seconds += h
         log.topSpeed = Math.max(log.topSpeed, speed, Math.abs(s.v) * 3.6)
       }
       left -= h
-      for (const e of live.sim.drain()) react(e)
+      for (const e of live.sim.drain()) {
+        jot(s, e)
+        react(e)
+      }
     }
     const s = live.sim,
       gate = s.dayStart + s.dayLength - s.s

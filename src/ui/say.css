@@ -51,6 +51,9 @@
   color: var(--ink3);
   font-size: 13px;
 }
+.gearbox.tape {
+  margin-top: 12px;
+}
 .gearbox.quality {
   margin-top: 10px;
 }

@@ -1,9 +1,10 @@
 import { CFG, tierOf } from './game/config'
 import { WEATHER } from './game/weather'
 import { LEVELS, QUALITY, frameStats, usePerf } from './perf'
+import { digest, taped } from './tape'
 import { GEARBOX, REST, endOf, live, useGame } from './session'
 
-const VERSION = '第二十四版'
+export const VERSION = '第二十五版'
 /** 报错里可能带本机路径和网址，发群里之前去掉。 */
 export const scrubError = (s: string) =>
   s
@@ -90,5 +91,6 @@ export function report(words: string) {
         ? `现在：${car}，第 ${g.day + 1} 段，${WEATHER[g.sky].name}，${combo} 连，时速 ${Math.round(s.v * 3.6)}`
         : `现在：在首页，${car}`,
     `报错：${errors.length ? errors.join('；') : '没有'}`,
+    ...(taped() ? ['对手：', ...digest()] : []),
   ].join('\n')
 }

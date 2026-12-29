@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { report } from '../feedback'
+import { VERSION, report } from '../feedback'
 import { QUALITY, setQuality, usePerf } from '../perf'
+import { exportTape, setTape, taped, useTape } from '../tape'
 import { copy } from './copy'
 import './say.css'
 
@@ -23,6 +24,7 @@ export function Say({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null),
     [words, setWords] = useState(''),
     [done, setDone] = useState<boolean | null>(null),
+    on = useTape((s) => s.on),
     text = report(words)
   useEffect(() => box.current?.showModal(), [])
   return (
@@ -45,6 +47,21 @@ export function Say({ onClose }: { onClose: () => void }) {
           setDone(null)
         }}
       />
+      <div className="gearbox tape" role="group" aria-label="复盘记录">
+        <button aria-pressed={on} onClick={() => setTape(!on)}>
+          复盘记录
+        </button>
+        <button disabled={!taped()} onClick={() => void exportTape(VERSION)}>
+          导出文件
+        </button>
+        <span>
+          {taped()
+            ? '最近一把的走位、车速、氮气和对手的招，存成一个文件'
+            : on
+              ? '开着，下一把开始记，关掉页面就没了'
+              : '记下走位和对手的招，只留在本机，不上传'}
+        </span>
+      </div>
       <pre>{text}</pre>
       <div className="row">
         <button className="primary" onClick={() => void copy(text, box.current!).then(setDone)}>

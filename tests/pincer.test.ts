@@ -173,6 +173,33 @@ describe('车速讲理', () => {
   })
 })
 
+describe('高难度咬得更紧', () => {
+  it('地狱的对手贴着别的车超过去会攒氮气，普通的不会', () => {
+    const fuel = (level: Difficulty) => {
+      const s = pair(level)
+      s.vehicles.splice(1)
+      const o = s.vehicles[0]!
+      Object.assign(o, { x: -3.2, s: s.s + 15 })
+      Object.assign(o.rival!, { gas: 0, itch: 99, stun: 0 })
+      s.vehicles.push({ ...o, id: 9100, x: -1, s: o.s + 2, v: 20, rival: undefined })
+      for (let i = 0; i < 60; i++) {
+        s.step(1 / 60, { steer: 0, throttle: 1, boost: false })
+        if (o.rival!.boosting) break
+      }
+      return o.rival!.nitro
+    }
+    expect(fuel('hell') - 6 * DIFFICULTY.hell.gas).toBeGreaterThan(5)
+    expect(fuel('normal')).toBeLessThan(7)
+  })
+  it('追上以后，地狱比得更久，落后更远才算甩掉', () => {
+    const { normal, extreme, hell } = DIFFICULTY
+    for (const k of ['race', 'gone', 'engine', 'gas'] as const) {
+      expect(extreme[k]).toBeGreaterThan(normal[k])
+      expect(hell[k]).toBeGreaterThan(extreme[k])
+    }
+  })
+})
+
 describe('单人堵路', () => {
   const block = (level: Difficulty, steer: number) => {
     const s = pair(level)
