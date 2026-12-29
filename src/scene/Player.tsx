@@ -264,7 +264,8 @@ export function Player() {
     }
     const s = live.sim,
       e = 1 - Math.exp(-dt * 12)
-    p.k += ((s.boosting ? Math.min(1, 0.35 + (0.65 * s.nitro) / CFG.nitro.low) : 0) - p.k) * e // 快没气时火变弱
+    p.k +=
+      ((s.boosting ? Math.min(1, 0.35 + (0.65 * s.nitro) / CFG.nitro.low) : s.afterglow ? 0.4 : 0) - p.k) * e // 快没气时火变弱；火没灭就还能撞飞小车
     p.root.position.x = s.x
     for (const m of p.paint) m.userData.carX.value = s.x
     p.kit.update(dt)
@@ -318,7 +319,9 @@ export function Player() {
     rig.yaw = p.car.rotation.y
     rig.roll = p.body.rotation.z
     rig.pitch = p.body.rotation.x
-    p.car.visible = near || !(s.invulnerable > 0.4 && !s.dead && Math.floor(s.time * 14) % 2 === 0)
+    p.car.visible =
+      near ||
+      !(s.time < s.hurtUntil - 0.4 && s.invulnerable > 0 && !s.dead && Math.floor(s.time * 14) % 2 === 0)
   })
   return <primitive object={p.root} />
 }

@@ -366,7 +366,9 @@ const HIT_WHY = (e: Hit) =>
         : '撞上货车了'
     : e.why === 'spent'
       ? '氮气刚用完，撞上了'
-      : '撞上了'
+      : e.why === 'cut'
+        ? '蹭护栏断了氮气，撞上了'
+        : '撞上了'
 function popup(p: Omit<Popup, 'id'>) {
   const id = ++popupId
   set({ popups: [...get().popups.slice(-5), { ...p, id }] })
@@ -826,7 +828,14 @@ function react(e: GameEvent) {
       if (e.exit) live.shake = Math.max(live.shake, 0.25)
       break
     case 'scrape':
-      popup({ text: '蹭护栏了，弯前收一点或者漂过去', tone: 'bad', side: 0 })
+      popup({
+        text:
+          live.sim.time - live.sim.cutAt < 0.1
+            ? '蹭护栏，氮气断了。急弯别喷，漂过去'
+            : '蹭护栏了，弯前收一点或者漂过去',
+        tone: 'bad',
+        side: 0,
+      })
       live.shake = Math.max(live.shake, 0.6)
       break
     case 'grind':

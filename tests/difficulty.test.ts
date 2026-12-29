@@ -91,6 +91,26 @@ describe('难度', () => {
     }
     expect(crash('easy', false).hit).toMatchObject({ why: 'truck', boosting: false, kept: false })
   })
+  it('蹭护栏断氮气：给一样的缓冲，按着不放也不白烧，车身不闪', () => {
+    const s = make('normal')
+    s.nitro = 90
+    run(s, 0.6, { boost: true })
+    s.turns = [{ s: s.s - 50, len: 600, k: 0.0055 }]
+    for (let i = 0; i < 180 && !s.scraping; i++) s.step(1 / 60, { ...idle, boost: true })
+    expect(s.scraping).not.toBe(0)
+    expect(s.boosting).toBe(false)
+    expect(s.invulnerable).toBeGreaterThan(0.3)
+    expect(s.afterglow).toBe(true)
+    expect(s.hurtUntil).toBeLessThan(s.time)
+    const left = s.nitro
+    for (let i = 0; i < 10 && s.scraping; i++) s.step(1 / 60, { ...idle, boost: true })
+    expect(s.nitro).toBeGreaterThanOrEqual(left)
+  })
+  it('撞车后车身会闪，那段不算氮气缓冲', () => {
+    const { s } = crash('normal', false)
+    expect(s.hurtUntil).toBeGreaterThan(s.time)
+    expect(s.afterglow).toBe(false)
+  })
   it('氮气烧完后马上撞车，说得出原因；不够时按下去也有提示', () => {
     const s = make('normal')
     s.nitro = 13

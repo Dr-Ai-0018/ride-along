@@ -239,10 +239,19 @@ function press(sim: Sim, o: Vehicle, long: number, wide: number) {
 function hit(sim: Sim, o: Vehicle, soft = false) {
   const { boosting } = sim,
     truck = o.kind === 'truck',
-    why = soft ? 'rival' : truck ? 'truck' : sim.time - sim.spentAt < 1.5 ? 'spent' : 'plain',
+    why = soft
+      ? 'rival'
+      : truck
+        ? 'truck'
+        : sim.time - sim.spentAt < 1.5
+          ? 'spent'
+          : sim.time - sim.cutAt < 1.5
+            ? 'cut'
+            : 'plain',
     kept = truck && boosting && sim.rules.keep
   sim.armor--
   sim.invulnerable = CFG.car.invulnerable
+  sim.hurtUntil = sim.time + CFG.car.invulnerable
   sim.boosting = false
   const rear = o.s < sim.s && sim.v < o.v + 1
   sim.v = sim.v < 0 ? 2 : Math.min(sim.v, CFG.car.hitSpeed)

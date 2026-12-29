@@ -103,6 +103,9 @@ export class Sim {
   /** 这一局的难度。 */ rules: Rules = DIFFICULTY.normal
   /** 氮气上次烧完的时刻、上一步按没按氮气。 */ spentAt = -9
   asked = false
+  /** 撞车后的保护到几时，车身只在这段时间闪；蹭护栏断氮气的时刻。 */ hurtUntil = -9
+  cutAt = -9
+  glowUntil = -9
   stopped = 0
   far = 0
   calmUntil = -1e9
@@ -189,6 +192,12 @@ export class Sim {
   get stretch(): Stretch {
     return this.stretches[this.day] ?? 'mixed'
   }
+  /** 氮气刚收住，还能撞飞小车。撞车后的保护不算。 */
+  get afterglow() {
+    return (
+      !this.boosting && this.invulnerable > 0 && this.time >= this.hurtUntil && this.time < this.glowUntil
+    )
+  }
   /** 连击能留多久。 */
   get comboSpan() {
     return CFG.combo.window + [0, 1.5, 2.5, 4][this.level('steady')]!
@@ -201,7 +210,7 @@ export class Sim {
     this.score = this.pot = this.near = this.smashed = this.beaten = this.time = 0
     this.combo = this.bestCombo = this.engulf = this.lastRepair = this.meteorAt = this.tapAt = 0
     this.lastNear = { side: 0, at: -9 }
-    this.spentAt = -9
+    this.spentAt = this.hurtUntil = this.cutAt = -9
     this.pedal = 0
     this.nitro = CFG.nitro.start
     this.armor = this.armorMax

@@ -15,6 +15,13 @@ export function settleYaw(sim: Sim, dt: number) {
 
 // 玩家的车：方向、离心力、护栏、氮气和里程。
 
+/** 氮气收住后的缓冲：真喷出去过才给，烧完、松手、蹭护栏断掉都一样。 */
+function fade(sim: Sim) {
+  if (sim.boostFor <= 0.4) return
+  const sec = sim.level('heavy') === 3 ? 1.2 : sim.rules.afterglow
+  sim.invulnerable = Math.max(sim.invulnerable, sec)
+  sim.glowUntil = sim.time + sec
+}
 export function drive(sim: Sim, dt: number, input: Input) {
   const C = CFG,
     burst = sim.level('burst'),
@@ -23,13 +30,13 @@ export function drive(sim: Sim, dt: number, input: Input) {
   sim.handbrake = !!input.handbrake
   const electric = sim.vehicle === 'electric'
   const boost = input.boost && !sim.handbrake && (electric || sim.gearbox === 'auto' || sim.gear > 0)
-  if (boost && !sim.boosting && sim.nitro >= C.nitro.min) {
+  if (boost && !sim.boosting && !sim.scraping && sim.nitro >= C.nitro.min) {
     sim.boosting = true
     sim.boostSmash = 0
     sim.boostFor = 0
     sim.events.push({ type: 'boost' })
   }
-  if (boost && !sim.asked && !sim.boosting) sim.events.push({ type: 'dry' })
+  if (boost && !sim.asked && !sim.boosting && sim.nitro < C.nitro.min) sim.events.push({ type: 'dry' })
   sim.asked = boost
   if (sim.boosting) {
     sim.boostFor += dt
@@ -55,8 +62,7 @@ export function drive(sim: Sim, dt: number, input: Input) {
     }
   } else
     sim.nitro = Math.min(C.nitro.max, sim.nitro + C.nitro.regen * (sim.level('steady') >= 2 ? 2 : 1) * dt)
-  if (wasBoosting && !sim.boosting && sim.boostFor > 0.4)
-    sim.invulnerable = Math.max(sim.invulnerable, heavy === 3 ? 1.2 : sim.rules.afterglow)
+  if (wasBoosting && !sim.boosting) fade(sim)
   sim.clutch = !electric && sim.gearbox === 'manual' && !!input.clutch
   sim.gas = input.throttle
   const { down, up } = C.pedal
@@ -104,7 +110,11 @@ export function drive(sim: Sim, dt: number, input: Input) {
   // 弯没过去，蹭着护栏掉速、断氮气，不扣车况。
   if (sim.scraping) {
     if (sim.v > C.scrape.speed) sim.v = Math.max(C.scrape.speed, sim.v - C.scrape.rate * dt)
-    sim.boosting = false
+    if (sim.boosting) {
+      sim.boosting = false
+      sim.cutAt = sim.time
+      fade(sim)
+    }
     if (!was) sim.events.push({ type: 'scrape', side })
   }
   if (!sim.merged && sim.x < lim + 0.01) {
