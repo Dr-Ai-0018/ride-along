@@ -90,7 +90,9 @@ export function drive(sim: Sim, dt: number, pressed: Input) {
   settleYaw(sim, dt)
   // 离心力：抓地力以内车自己跟着弯走，超出的部分把车往外推；漂着的时候推得很轻。
   sim.k = sim.turnAt(sim.s)
-  const over = Math.max(0, Math.abs(sim.k) * sim.v * sim.v - C.turn.grip * sim.grip * bite.hold),
+  const over = sim.safe
+      ? 0
+      : Math.max(0, Math.abs(sim.k) * sim.v * sim.v - C.turn.grip * sim.grip * bite.hold),
     out = -Math.sign(sim.k)
   const push =
     out *
@@ -138,7 +140,7 @@ export function drive(sim: Sim, dt: number, pressed: Input) {
     sim.far = sim.s
   }
   sliding(sim, dt, input, Math.abs(sim.x) < lim - 0.05)
-  if (sim.combo > 0 && !sim.drift && !(sim.combos.has('守夜人') && sim.isNight)) {
+  if (sim.combo > 0 && !sim.safe && !sim.drift && !(sim.combos.has('守夜人') && sim.isNight)) {
     sim.comboLeft -= dt
     if (sim.comboLeft <= 0) bank(sim)
   }

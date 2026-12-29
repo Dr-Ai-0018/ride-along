@@ -161,7 +161,7 @@ describe('从深夜开到天亮', () => {
     expect(s.sawSunrise).toBe(false)
   })
 
-  it('旧纪录从零次日出算起，提前选人过站后仍能看到横幅，结算记一次', async () => {
+  it('旧纪录从零次日出算起，选人过站后仍能看到横幅，结算记一次', async () => {
     const old = { runs: 3, km: 20, beaten: 1, escapes: 2, far: 3, last: 100 }
     const saved = new Map([['nc:career', JSON.stringify(old)]])
     vi.stubGlobal('localStorage', { getItem: saved.get.bind(saved), setItem: saved.set.bind(saved) })
@@ -181,13 +181,14 @@ describe('从深夜开到天亮', () => {
       advance(0.05)
       choose(null)
       gate()
+      advance(0.05)
       choose(get().offers[0]!)
       advance(0.05)
       expect(get().day).toBe(2)
       expect(get().sunrise?.points).toBeGreaterThan(0)
       gate()
-      exitHighway()
       advance(0.05)
+      exitHighway()
       expect(get().result?.sawSunrise).toBe(true)
       expect(JSON.parse(saved.get('nc:career')!)).toMatchObject({ runs: 4, sunrises: 1 })
     } finally {

@@ -153,7 +153,7 @@ class Sound {
       { phase, paused, muted } = useGame.getState(),
       s = live.sim,
       t = c.currentTime,
-      on = (phase === 'run' || phase === 'station') && !paused,
+      on = (phase === 'run' || phase === 'station') && !paused && live.flow > 0.2, // 世界停住时发动机和风声收掉，只留音乐
       set = (p: AudioParam, v: number, k = 0.08) => p.setTargetAtTime(v, t, k)
     set(this.master.gain, muted || document.hidden || paused ? 0 : 0.7)
     // 沙暴：越近风声越沉越响，细沙打在车身上沙沙响；被吞之后发动机都闷住。

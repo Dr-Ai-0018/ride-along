@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { sound } from '../audio'
 import {
+  aim,
   choose,
-  exitHighway,
   rest,
   letGo,
   live,
@@ -38,30 +38,33 @@ export function useControls() {
       const { phase, offers, ready } = useGame.getState(),
         onButton = e.target instanceof HTMLButtonElement,
         code = norm(e.code),
-        near = phase === 'run' && offers.length > 0 && !useGame.getState().paused,
+        driving = (phase === 'run' || phase === 'station') && !useGame.getState().paused,
         { keys } = useKeys.getState(),
+        near = driving && phase === 'run' && offers.length > 0,
         mine = ACTIONS.some((a) => keys[a.id] === code || ('also' in a && a.also === code))
-      if (mine && phase === 'run' && !useGame.getState().paused) e.preventDefault()
+      if (mine && driving) e.preventDefault()
       if (e.repeat) return
       sound.start()
       // 按着键跨过结算、选人时，新的一局从松手开始
       down.add(code)
       sync()
       if (e.code === 'KeyM') toggleMute()
-      if (phase === 'run' && !useGame.getState().paused && (code === keys.gearUp || code === keys.gearDown)) {
+      if (driving && (code === keys.gearUp || code === keys.gearDown)) {
         live.sim.clutch = !!live.input.clutch
         live.sim.shift(code === keys.gearUp ? 1 : -1)
       }
-      if (phase === 'run' && !useGame.getState().paused && code === keys.view) nextView()
-      if (phase === 'run' && (e.code === 'Escape' || e.code === 'KeyP')) togglePause()
+      if (driving && code === keys.view) nextView()
+      if ((phase === 'run' || phase === 'station') && (e.code === 'Escape' || e.code === 'KeyP'))
+        togglePause()
       if (phase === 'pick' && e.code === 'Escape') toMenu()
       if (ready && (phase === 'menu' || phase === 'over') && e.code === 'Enter' && !onButton)
         startRun(useGame.getState().road)
-      if (phase === 'pick' || phase === 'station' || near) {
+      if (phase === 'pick' || (phase === 'station' && driving) || near) {
         const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1],
           o = offers[Number(n) - 1]
-        if (o) choose(o)
-        else if (n === '0' && phase !== 'pick') exitHighway()
+        if (phase === 'pick') {
+          if (o) choose(o)
+        } else if (o || n === '0') aim(o ?? 'exit')
       }
     }
     const release = (e: KeyboardEvent) => {
@@ -73,7 +76,7 @@ export function useControls() {
       down.clear()
       letGo()
       const g = useGame.getState()
-      if (g.phase === 'run' && !g.paused) togglePause()
+      if ((g.phase === 'run' || g.phase === 'station') && !g.paused) togglePause()
     }
     addEventListener('keydown', press)
     addEventListener('keyup', release)

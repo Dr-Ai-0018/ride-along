@@ -115,6 +115,8 @@ export class Sim {
   stopped = 0
   far = 0
   calmUntil = -1e9
+  /** 高难度过了站还没选人：车流、沙暴照旧，一直开到选好。 */ waiting = false
+  /** 过站选人这段路：还是你在开，但路上不来车、弯不甩人、撞不坏、沙暴不追，也不计分。 */ safe = false
   slide = { t: 0, bend: 0, points: 0, out: 0, turn: -1 }
   // 路形和场景
   turns: Turn[] = []
@@ -281,11 +283,13 @@ export class Sim {
       was = this.themeHere,
       keep = roll
         ? {
-            v: Math.max(this.v, CFG.scene.glide * 0.85),
+            v: this.safe || this.waiting ? this.v : Math.max(this.v, CFG.scene.glide * 0.85),
             gear: this.gear,
             boosting: this.boosting,
             combo: this.combo,
-            cars: this.vehicles.filter((o) => !o.rival && !o.fly),
+            cars: this.vehicles.filter(
+              (o) => (this.safe && o.rival?.state === 'done') || (!o.rival && !o.fly),
+            ),
           }
         : null
     if (!roll) this.charge = this.power = this.regenLoss = this.exitUntil = 0
@@ -343,9 +347,11 @@ export class Sim {
       this.comboLeft = this.comboSpan + 1.5 // 过站不断连，多留一口气
       this.vehicles = keep.cars
       this.spawnAt = this.s + CFG.traffic.ahead
-      this.calmUntil = this.s + 80
+      this.calmUntil = this.s + (this.safe ? CFG.scene.calm : 80)
+      if (this.safe) this.invulnerable = Math.max(this.invulnerable, CFG.scene.settle)
       this.far = this.s
     }
+    this.safe = this.waiting = false
     if (onRamp) pullOut(this, to === 'city')
     if (day > 0 && this.rules.mend) this.armor = Math.min(this.armorMax, this.armor + 1)
     this.wrecks = this.notes
@@ -467,8 +473,29 @@ export class Sim {
     this.events.push({ type: 'sunrise', points })
   }
 
+  /** 过站了，开始选人。选完 startDay 会解除。 */
+  rest() {
+    this.safe = true
+    this.rivalsLeft = 0
+    for (const o of this.vehicles) o.passed = true
+  }
+  private cross(dt: number, input: Input) {
+    const { nitro, score, pot, combo, comboLeft } = this
+    this.time += dt
+    this.invulnerable = Math.max(this.invulnerable, 0.3)
+    this.foresee()
+    weathering(this)
+    this.far = Math.max(this.far, this.s + Math.abs(this.v) * dt + 1)
+    drive(this, dt, input)
+    driveRival(this, dt)
+    moveTraffic(this, dt)
+    collide(this)
+    // 选多久都一样：分数、奖金、连击不动，氮气只会用掉
+    Object.assign(this, { score, pot, combo, comboLeft, nitro: Math.min(nitro, this.nitro) })
+  }
   step(dt: number, input: Input, preview = false) {
     if (this.dead) return
+    if (this.safe) return this.cross(dt, input)
     this.time += dt
     this.foresee()
     weathering(this)
@@ -484,7 +511,7 @@ export class Sim {
     if (this.dead) return // 撞毁就到此为止，不再捡东西，沙暴也不能改写死因
     pickups(this)
     chase(this, dt)
-    if (!this.dead && this.s >= this.dayStart + this.dayLength) {
+    if (!this.dead && !this.waiting && this.s >= this.dayStart + this.dayLength) {
       // 奖金在站口入账，连击带到下一段。
       const combo = this.combo
       bank(this)

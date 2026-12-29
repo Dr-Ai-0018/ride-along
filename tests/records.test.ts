@@ -276,3 +276,9 @@ it('难度分开排：老成绩算普通，简单的高分不顶掉普通的最�
   const many = Array.from({ length: 400 }, (_, i) => run(1000 + i, { score: 10000 + i, level: 'easy' }))
   expect(trimRuns([hard, old, ...many]).map((r) => r.id)).toEqual(expect.arrayContaining(['1', '3']))
 })
+
+it('通关写跑完，没通关才写停在哪', async () => {
+  const { endOf } = await import('../src/session')
+  expect(endOf({ reason: 'clear', where: '第 7 段' })).toBe('七段全跑完')
+  expect(endOf({ reason: 'storm', where: '第 3 段' })).toBe('停在第 3 段')
+})

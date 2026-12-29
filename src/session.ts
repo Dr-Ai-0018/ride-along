@@ -18,6 +18,7 @@ import { clockText } from './game/daylight'
 import { CFG, type Gearbox, type VehicleType } from './game/config'
 import { makeOffers, seat, type Offer, type Passenger, type Quest } from './game/passengers'
 import { makeRng } from './game/rng'
+import { bank } from './game/scoring'
 import { Sim } from './game/sim'
 import { THEMES, planRoute } from './game/themes'
 import { planStretch, type Stretch } from './game/stretch'
@@ -57,6 +58,9 @@ export interface Result {
   /** 比上一把多多少；第一把没有。 */ ahead: number | null
   beaten: number
 }
+/** 这把开到哪儿为止，结算页、发群里的和反馈都用这句。 */
+export const endOf = (r: Pick<Result, 'reason' | 'where'>) =>
+  r.reason === 'clear' ? '七段全跑完' : `停在${r.where}`
 export interface Hud {
   score: number
   turn: { dir: number; sharp: boolean; away: number } | null
@@ -89,6 +93,7 @@ export interface Hud {
   /** 沙有多近，0 到 1；engulf 是被吞了多深。 */ sand: number
   engulf: number
   /** 离收费站还有多少米。 */ gate: number
+  /** 选人读条，0 到 1。 */ aim: number
   duel: null | {
     name: string
     color: string
@@ -127,6 +132,7 @@ interface State {
   seated: Passenger[]
   offers: Offer[]
   /** 还没到站就选好的：选了谁，或者下高速。 */ choice: Offer | 'exit' | null
+  /** 正在读条的那个，读完就定，见 aim。 */ aiming: Offer | 'exit' | null
   career: Career
   result: Result | null
   best: number
@@ -165,6 +171,7 @@ const HUD0: Hud = {
   sand: 0,
   engulf: 0,
   gate: 9999,
+  aim: 0,
   duel: null,
 }
 /** 视角：车后、车内、车头。 */
@@ -288,6 +295,7 @@ export const useGame = create<State>(() => ({
   seated: [],
   offers: [],
   choice: null,
+  aiming: null,
   career: useRecords.getState().career,
   result: null,
   best: useRecords.getState().best,
@@ -302,6 +310,7 @@ export const live = {
   input: { steer: 0, throttle: 0, boost: false, clutch: false, handbrake: false, drift: false } as Input,
   slow: 0,
   slowTo: 0.25,
+  /** 世界走多快：幼儿园过站时是 0，时间暂停，选完回到 1。 */ flow: 1,
   seated: [] as Passenger[],
   preview: null as Offer | null,
   shake: 0,
@@ -325,8 +334,8 @@ const newLog = () => ({
   hits: 0,
   /** 这一段撞没撞、连着几段没撞、最多连着几段。 */ dirty: false,
   streak: 0,
-  clean: 0,
   asked: -1,
+  clean: 0,
 })
 let log = newLog()
 /** 什么都不按时油门在哪。 */
@@ -418,19 +427,20 @@ export function startRun(road: Road = 'free') {
     sunrise: null,
     banner: null,
     mark: null,
-    choice: null,
     hud: HUD0,
+    choice: null,
+    aiming: null,
     offers: makeOffers(daily ? fixedRoster : roster, [], pickRng),
   })
 }
 /** 打开页面后的第一把从匝道起步，之后都接着往前开，不再从零加速。 */
 let ramped = false
 export function choose(o: Offer | null) {
-  const { phase, choice } = get()
-  // 还没到站：先记下，过站时自动生效；再点一次同一个是取消。
+  const { phase } = get()
+  // 还没到站：先记下，过站时自动生效。
   if (phase === 'run' && o && get().offers.includes(o)) {
-    set({ choice: choice === o ? null : o })
-    live.preview = choice === o ? null : o
+    set({ choice: o, aiming: null })
+    live.preview = o
     return
   }
   if (phase !== 'pick' && phase !== 'station') return
@@ -458,7 +468,16 @@ function enterDay(o: Offer | null) {
   live.sim.startDay(d, d === 0 && (daily || !ramped) ? true : 'roll')
   ramped = true
   if (phase === 'pick') letGo()
-  set({ sky: live.sim.weather, phase: 'run', seated: next, day: d, offers: [], choice: null, paused: false })
+  set({
+    sky: live.sim.weather,
+    phase: 'run',
+    seated: next,
+    day: d,
+    offers: [],
+    choice: null,
+    aiming: null,
+    paused: false,
+  })
   snapshot()
 }
 function finish(reason: Result['reason']) {
@@ -520,6 +539,7 @@ function finish(reason: Result['reason']) {
     phase: 'over',
     offers: [],
     choice: null,
+    aiming: null,
     result: {
       trial,
       rank,
@@ -548,13 +568,27 @@ export function leaveWords(words: string) {
   const w = mine()
   if (w && words.trim()) save('nc:wreck', { ...w, words: words.trim().slice(0, 24) })
 }
+/** 收费站选人：先选中，读条走完再定。换一个重新读，读条时再按一次同一个马上定。 */
+let aimed = 0
+const settle = (o: Offer | 'exit') => (o === 'exit' ? exitHighway() : choose(o))
+export function aim(o: Offer | 'exit') {
+  const { phase, offers, choice, aiming, paused } = get()
+  if (paused || !offers.length || (phase !== 'station' && phase !== 'run')) return
+  if (aiming === o) return settle(o)
+  if (choice === o) return
+  aimed = 0
+  live.preview = o === 'exit' ? null : o
+  set({ choice: null, aiming: o })
+  snapshot()
+}
 export const exitHighway = () => {
-  if (get().phase === 'station') finish('exit')
-  else if (get().phase === 'run' && get().offers.length)
-    set({ choice: get().choice === 'exit' ? null : 'exit' })
+  if (get().phase === 'station') {
+    if (live.sim.waiting) bank(live.sim) // 过站后路上又攒的奖金一起带走
+    finish('exit')
+  } else if (get().phase === 'run' && get().offers.length) set({ choice: 'exit', aiming: null })
 }
 export const togglePause = () => {
-  if (get().phase === 'run') {
+  if (get().phase === 'run' || get().phase === 'station') {
     live.input.boost = false
     set({ paused: !get().paused })
   }
@@ -574,7 +608,16 @@ export const toMenu = () => {
   }
   live.seated = []
   live.preview = null
-  set({ road: 'free', phase: 'menu', hud: HUD0, paused: false, result: null, offers: [], choice: null })
+  set({
+    road: 'free',
+    phase: 'menu',
+    hud: HUD0,
+    paused: false,
+    result: null,
+    offers: [],
+    choice: null,
+    aiming: null,
+  })
   if (waiting) adopt(waiting)
 }
 /** 这一把按哪档算。 */
@@ -688,6 +731,7 @@ function snapshot() {
       sand: sandNear(s),
       engulf: s.engulf,
       gate: s.dayStart + s.dayLength - s.s,
+      aim: Math.min(1, aimed / CFG.scene.read),
       duel:
         foe && r
           ? {
@@ -960,7 +1004,11 @@ function react(e: GameEvent) {
           })
           enterDay(choice)
         } else if (!offers.length && seated.length) enterDay(null)
-        else set({ phase: 'station' })
+        else {
+          if (live.sim.rules.stop === 'live') live.sim.waiting = true
+          else live.sim.rest()
+          set({ phase: 'station' })
+        }
       }
       break
     case 'dead':
@@ -970,46 +1018,55 @@ function react(e: GameEvent) {
       break
   }
 }
-/** 快到站时把卡片递上来，每站只递一次。 */
+/** 递上选人的卡片，每站一次。困难起进站前就递，别的到站才递，路上不打扰。 */
 function ask() {
   const s = live.sim
   if (log.asked === s.day || s.day >= CFG.day.count - 1) return
   log.asked = s.day
   set({
-    offers: makeOffers(get().road === 'daily' ? fixedRoster : roster, get().seated, pickRng),
     choice: null,
+    aiming: null,
+    offers: makeOffers(get().road === 'daily' ? fixedRoster : roster, get().seated, pickRng),
   })
 }
 /** 每帧推进一次。撞击时短暂放慢，让人看清发生了什么。 */
 export function advance(raw: number) {
-  const { phase, paused } = get(),
-    dt = Math.min(raw, 0.05)
+  const dt = Math.min(raw, 0.05),
+    { aiming } = get()
+  if (aiming && !get().paused && (aimed += dt) >= CFG.scene.read) settle(aiming)
+  const { phase, paused } = get()
   live.shake *= Math.exp(-dt * 6)
   live.flash *= Math.exp(-dt * 4)
   if (live.delivery && (live.delivery.t += dt) > 2.2) live.delivery = null
-  if (phase === 'run' && !paused) {
-    let left = dt * (live.slow > 0 ? live.slowTo : 1)
-    live.slow -= dt
-    while (left > 1e-5 && get().phase === 'run') {
+  const halt = phase === 'station' && live.sim.rules.stop === 'halt'
+  live.flow = halt ? 0 : 1
+  // 过站选人时照样是你在开，简单和普通这段路不会出事，见 sim.rest。
+  if ((phase === 'run' || phase === 'station') && !paused) {
+    let left = dt * (live.slow > 0 ? live.slowTo : 1) * live.flow
+    live.slow -= dt * live.flow
+    while (left > 1e-5 && get().phase === phase) {
       const h = Math.min(left, 1 / 90)
       const s = live.sim
       const before = s.s
       const speed = Math.abs(s.v) * 3.6
       s.step(h, live.input)
-      log.meters += s.s - before
-      log.seconds += h
-      log.topSpeed = Math.max(log.topSpeed, speed, Math.abs(s.v) * 3.6)
+      if (!s.safe) {
+        log.meters += s.s - before
+        log.seconds += h
+        log.topSpeed = Math.max(log.topSpeed, speed, Math.abs(s.v) * 3.6)
+      }
       left -= h
       for (const e of live.sim.drain()) react(e)
     }
-    const s = live.sim
-    if (get().phase === 'run' && s.dayStart + s.dayLength - s.s < CFG.scene.choose) ask()
+    const s = live.sim,
+      gate = s.dayStart + s.dayLength - s.s
+    if (get().phase === 'run' && s.rules.stop === 'live' && gate < CFG.scene.choose) ask()
     hudAt += dt
     if (hudAt > 0.05) {
       hudAt = 0
       snapshot()
     }
-  } else if (phase === 'station') live.sim.glide(dt)
+  } else if (paused) return
   // 结算时世界不定格：撞毁的滑停，下高速的慢慢开走。
   else if (phase === 'over') live.sim.glide(dt, live.sim.dead ? 0 : 24, live.sim.dead ? 13 : 7)
   else if (phase === 'menu' || phase === 'pick' || phase === 'wall') cruise(dt)

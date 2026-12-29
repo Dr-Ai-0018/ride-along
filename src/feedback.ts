@@ -1,9 +1,9 @@
 import { CFG, tierOf } from './game/config'
 import { WEATHER } from './game/weather'
 import { LEVELS, QUALITY, frameStats, usePerf } from './perf'
-import { GEARBOX, REST, live, useGame } from './session'
+import { GEARBOX, REST, endOf, live, useGame } from './session'
 
-const VERSION = '第二十一版'
+const VERSION = '第二十二版'
 /** 报错里可能带本机路径和网址，发群里之前去掉。 */
 export const scrubError = (s: string) =>
   s
@@ -85,7 +85,7 @@ export function report(words: string) {
     `画质：${QUALITY.find((q) => q.id === p.quality)!.name.replace('画质', '')}，第 ${p.level + 1} 档，共 ${LEVELS.length} 档`,
     f ? `帧率：平均 ${f.fps}，最卡的时候 ${f.low}，开了 ${f.seconds} 秒` : '帧率：还没开够，没有数',
     r
-      ? `这把：${car}，${Math.round(r.kept).toLocaleString('en-US')} 分，最高 ${combo} 连${tier ? `（${tier}）` : ''}，停在${r.where}`
+      ? `这把：${car}，${Math.round(r.kept).toLocaleString('en-US')} 分，最高 ${combo} 连${tier ? `（${tier}）` : ''}，${endOf(r)}`
       : g.phase === 'run' || g.phase === 'station'
         ? `现在：${car}，第 ${g.day + 1} 段，${WEATHER[g.sky].name}，${combo} 连，时速 ${Math.round(s.v * 3.6)}`
         : `现在：在首页，${car}`,

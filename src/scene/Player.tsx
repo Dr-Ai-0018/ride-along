@@ -284,7 +284,7 @@ export function Player() {
     p.body.position.y = bump
     // 转速封顶，否则按真实车速会在屏幕上看成倒转。
     p.steer += (live.input.steer * (s.drift ? 0.5 : -0.34) - p.steer) * e // 漂移时反打方向
-    const turn = paused ? 0 : Math.min(s.v * 0.55, 24) * dt
+    const turn = paused ? 0 : Math.min(s.v * 0.55, 24) * dt * live.flow
     p.roll = (p.roll - turn) % (Math.PI * 2)
     // 手刹抱死后轮，前轮还在滚；漂着的时候后轮转得比车快。
     if (!s.handbrake) p.rear = (p.rear - turn * (s.drift ? 1.35 : 1)) % (Math.PI * 2)

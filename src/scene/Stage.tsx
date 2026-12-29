@@ -74,11 +74,11 @@ function Driver() {
       s = live.sim,
       c = cam.current,
       { phase, paused } = useGame.getState(),
-      // 过站选人时车还在开，镜头和速度感一律照跑。
+      // 过站选人时镜头不动，速度感跟着世界一起慢下来。
       driving = phase === 'run' || phase === 'station',
       k = 1 - Math.exp(-raw * 7),
       pc = camera as THREE.PerspectiveCamera
-    if (!paused) c.t += dt
+    if (!paused) c.t += dt * live.flow
     U.s.value = s.s % 6300
     U.odo.value = s.s
     U.salt.value = (s.seed % 7919) * 0.0127
@@ -87,7 +87,7 @@ function Driver() {
     const quick = driving
       ? THREE.MathUtils.clamp((s.v - 34) / 42, 0, 1) ** 1.25 * 0.85 + (s.boosting ? 0.25 : 0)
       : 0
-    U.rush.value += (Math.min(1, quick) - U.rush.value) * (1 - Math.exp(-dt * 3.5))
+    U.rush.value += (Math.min(1, quick) * live.flow - U.rush.value) * (1 - Math.exp(-dt * 3.5))
     const rush = U.rush.value
     const { mix, roof } = passage(),
       from = LOOKS[s.zone.from],
@@ -115,7 +115,7 @@ function Driver() {
         c.by) *
       ease
     U.bend.value[3]!.x = c.by
-    if (driving && !paused) U.heading.value += s.k * s.v * dt
+    if (driving && !paused) U.heading.value += s.k * s.v * dt * live.flow
     c.yaw += ((veer(85) / 85) * 13 * (1 - c.side) - c.yaw) * (1 - Math.exp(-dt * 4))
     // 沙暴越近雾越浓越黄，进了隧道能喘口气；被吞之后再往上加。
     const sand = U.sand.value,

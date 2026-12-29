@@ -64,7 +64,7 @@ const hour = process.argv[2] ?? '9'
         go(false)
       }
       const g = useGame.getState()
-      if (g.offers.length && !g.choice) choose(g.offers[0])
+      if (g.phase === 'station') choose(g.offers[0])
       const a = go(true),
         b = go(true)
       let last = b,

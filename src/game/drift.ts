@@ -60,7 +60,7 @@ export const slideDrag = (sim: Sim) => ({
 function payDrift(sim: Sim, clean: boolean) {
   const D = CFG.drift,
     w = sim.slide,
-    exit = clean && w.bend >= D.exit && w.turn !== sim.paid
+    exit = !sim.safe && clean && w.bend >= D.exit && w.turn !== sim.paid
   if (exit) {
     sim.paid = w.turn
     if (sim.vehicle === 'electric') sim.exitUntil = sim.time + CFG.electric.exitWindow
@@ -68,7 +68,7 @@ function payDrift(sim: Sim, clean: boolean) {
     sim.nitro = Math.min(CFG.nitro.max, sim.nitro + D.bonus)
     addCombo(sim, 1)
   }
-  if (w.t >= D.least) {
+  if (w.t >= D.least && !sim.safe) {
     sim.score += w.points
     sim.pot += w.points * CFG.pot.share
     sim.events.push({ type: 'drift', points: Math.round(w.points), exit })

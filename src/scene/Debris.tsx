@@ -131,7 +131,7 @@ export function Debris() {
     const { view, paused } = useGame.getState(),
       inside = view === 'cabin',
       now = live.sim,
-      dt = paused ? 0 : Math.min(raw, 0.05) * (live.slow > 0 ? live.slowTo : 1),
+      dt = paused ? 0 : Math.min(raw, 0.05) * (live.slow > 0 ? live.slowTo : 1) * live.flow,
       n = [0, 0, 0],
       { o } = d
     // 只剩一格的对手，车底刮着地跑。

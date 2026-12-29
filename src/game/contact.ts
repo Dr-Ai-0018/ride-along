@@ -53,7 +53,7 @@ export function collide(sim: Sim) {
     if (!o.rival && touch && gap < wide - 0.12) {
       const can = sim.boosting && (o.kind !== 'truck' || heavy > 0)
       if (can || (sim.invulnerable > 0 && o.kind !== 'truck')) {
-        smash(sim, o, can, burst, heavy)
+        smash(sim, o, can && !sim.safe, burst, heavy)
         continue
       }
       if (sim.invulnerable <= 0) hit(sim, o)

@@ -1493,6 +1493,7 @@ h2 {
   line-height: 1.5;
 }
 .pickrow {
+  position: relative;
   display: grid;
   grid-template-columns: 26px 1fr;
   gap: 0 8px;
@@ -1524,6 +1525,16 @@ h2 {
 }
 .pickrow .combo {
   color: var(--warm);
+}
+.pickrow .aim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--warm);
+  transform-origin: left;
+  transition: transform 60ms linear;
 }
 .pickrow:hover {
   background: #ffffff12;
@@ -1675,5 +1686,15 @@ h2 {
   }
   .touch.pedals .eye {
     right: 218px;
+  }
+}
+
+/* 过站选人时，窗口小就把氮气条的位置让给卡片 */
+.hud:has(.stop:not(.live)) .coach {
+  visibility: hidden;
+}
+@media (max-width: 1250px), (max-height: 760px) {
+  .hud:has(.stop:not(.live)) .gauge {
+    visibility: hidden;
   }
 }

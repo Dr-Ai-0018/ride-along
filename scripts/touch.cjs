@@ -177,15 +177,15 @@ const way = process.argv[2] === 'flat' ? 'flat' : 'upright'
   // 收费站前选人
   await p.evaluate(() => {
     const s = nc.live.sim
-    s.s = s.dayStart + s.dayLength - 330
+    s.s = s.dayStart + s.dayLength - 5
   })
-  await until('g.offers.length>0')
+  await until("g.phase==='station'")
   await p.waitForTimeout(400)
-  await layout('边开边选人', '.touch button, .sound, .gauge, .stop, .day, .dial, .quest, .duel, .pause')
+  await layout('过站选人', '.touch button, .sound, .gauge, .stop, .day, .dial, .quest, .duel, .pause')
   await shot('toll', true)
   await p.locator('.stop .pickrow').first().tap()
-  await until('!!g.choice')
-  ok('边开边能点到人', true)
+  await until("g.phase==='run'&&g.day===1")
+  ok('过站能点到人', true)
   await tap(/^暂停/)
   await until('g.paused')
   await tap('回首页')

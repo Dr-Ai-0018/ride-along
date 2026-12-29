@@ -19,6 +19,8 @@ export interface Rules {
   /** 每段路多来几个对手。 */ foes: number
   /** 从第几段起（0 是第一段）会两个一起来，几成机会。 */ pairFrom: number
   pair: number
+  /** 过站怎么选人：halt 时间暂停等你；safe 接着开，路是空的，不会出事；live 进站前就边开边选，车流沙暴都是真的。 */
+  stop: 'halt' | 'safe' | 'live'
   /** 两个对手会不会配合包夹。 */ pincer: boolean
 }
 
@@ -39,12 +41,13 @@ const normal: Rules = {
   pairFrom: 3,
   pair: 0.45,
   pincer: false,
+  stop: 'safe',
 }
 export const DIFFICULTY: Record<Difficulty, Rules> = {
   kids: {
     ...normal,
     name: '幼儿园',
-    how: '车况 6 格，车少，对手不撞你',
+    how: '车况 6 格，车少，对手不撞你，过站时间暂停选人',
     armor: 6,
     traffic: 0.6,
     truck: 0.08,
@@ -52,6 +55,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     storm: -8,
     keep: true,
     tame: true,
+    stop: 'halt',
   },
   easy: {
     ...normal,
@@ -68,13 +72,14 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
   hard: {
     ...normal,
     name: '困难',
-    how: '车更多，沙暴更快',
+    how: '车更多，沙暴更快，边开边选人',
     traffic: 1.12,
     truck: 0.2,
     afterglow: 0.25,
     storm: 2,
     rescue: 30,
     coast: 25,
+    stop: 'live',
   },
   extreme: {
     ...normal,
@@ -92,6 +97,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     pairFrom: 0,
     pair: 0.7,
     pincer: true,
+    stop: 'live',
   },
   hell: {
     ...normal,
@@ -109,6 +115,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     pairFrom: 0,
     pair: 0.85,
     pincer: true,
+    stop: 'live',
   },
 }
 /** 油门怎么踩；自动巡航的没有这句。 */

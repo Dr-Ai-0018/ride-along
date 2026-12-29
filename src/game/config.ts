@@ -87,8 +87,8 @@ export const CFG = {
   },
   scrape: { speed: 26, rate: 34, from: 2.5 },
   /** 匝道：起步加速，然后收窄并入主路。 */
-  /** 换场景：新的一天开出去 ahead 米后换景；进出山都走隧道，half 是隧道半长。glide 是过站选人时的车速，choose 是离站多远就能开始选。 */
-  scene: { ahead: 430, half: 130, glide: 40, gap: 16, choose: 420 },
+  /** 换场景：新的一天开出去 ahead 米后换景；进出山都走隧道，half 是隧道半长。glide 是下高速时的车速；choose 是高难度离站多远开始选；read 是选中后读条几秒定下来；过站选完人，再给 settle 秒保护，沙暴等 calm 米。 */
+  scene: { ahead: 430, half: 130, glide: 40, gap: 16, choose: 420, read: 1.2, settle: 1.6, calm: 160 },
   ramp: { width: 4.6, length: 190, taper: 80, speed: 12, accel: 9 },
   /** 对手：每天来 1 个起，越往后越多、命越多。撞车比冲劲（车速 + 横着撞过去的劲），差 even 以内算平手，超过 heavy 掉两格。 */
   rival: {

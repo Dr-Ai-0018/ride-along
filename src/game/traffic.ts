@@ -62,7 +62,7 @@ const paired = (sim: Sim) =>
 
 export function spawn(sim: Sim) {
   const T = CFG.traffic
-  while (sim.spawnAt < sim.s + T.ahead && sim.spawnAt < sim.dayStart + sim.dayLength - 60) {
+  while (sim.spawnAt < sim.s + T.ahead && (sim.waiting || sim.spawnAt < sim.dayStart + sim.dayLength - 60)) {
     const p = clamp((sim.spawnAt - sim.dayStart) / sim.dayLength, 0, 0.999),
       busy = sim.traffic[Math.floor(p * 24)] ?? 0
     const perKm =

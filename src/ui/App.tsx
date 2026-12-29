@@ -4,6 +4,7 @@ import { sound } from '../audio'
 import { HABITS, activeCombos, type Offer } from '../game/passengers'
 import {
   choose,
+  endOf,
   leaveWords,
   live,
   roster,
@@ -107,9 +108,9 @@ function brag(r: Result, road: string) {
   const t = new Date(),
     tier = CFG.tiers[tierOf(r.combo) - 1]?.title
   return [
-    `《捎我一程》${road === 'daily' ? `今日之路 ${t.getMonth() + 1}月${t.getDate()}日` : '自由行驶'}`,
+    `《捎我一程》${road === 'daily' ? `今日之路 ${t.getMonth() + 1}月${t.getDate()}日` : `自由行驶 ${DIFFICULTY[r.level].name}`}`,
     `${num(r.kept)} 分，最高 ${r.combo} 连${tier ? `（${tier}）` : ''}，赢过 ${r.beaten} 个对手`,
-    r.sawSunrise ? '这一程看到了日出' : `停在${r.where}`,
+    `${endOf(r)}${r.sawSunrise ? '，看到了日出' : ''}`,
   ].join('\n')
 }
 function Over({ say }: { say: () => void }) {
@@ -170,7 +171,7 @@ function Over({ say }: { say: () => void }) {
           </>
         )}
         {r.sawSunrise && <span>这一程，我们看到了日出。</span>}
-        <span>停在{r.where}</span>
+        {r.reason !== 'clear' && <span>{endOf(r)}</span>}
       </p>
       <dl className="stats">
         <div>
@@ -286,7 +287,7 @@ export function App() {
       )}
       {phase !== 'wall' && (
         <button
-          className={`sound ${phase === 'run' && !paused ? 'driving' : ''}`}
+          className={`sound ${(phase === 'run' || phase === 'station') && !paused ? 'driving' : ''}`}
           onClick={() => {
             sound.start()
             toggleMute()

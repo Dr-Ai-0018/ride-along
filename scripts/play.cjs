@@ -201,17 +201,10 @@ const { chromium } = require('/app/node_modules/playwright')
       s.combo = 7
       s.comboLeft = 60
     })
-    // 快到站时边开边选：不停车、不切画面、连击不断，直接进第二天。
-    await until("g.phase==='run'&&g.offers.length>0")
-    await p.keyboard.press('1')
-    await until('!!g.choice')
-    ok('离站前就能选，车照开', await g("g.phase==='run'&&s.v>30"))
-    await p.evaluate(() => {
-      nc.live.sim.s = nc.live.sim.dayStart + nc.live.sim.dayLength - 5
-    })
-    await until('g.day===1')
-    ok('选好了直接冲过站，连击不断', await g("g.phase==='run'&&s.combo>=7&&s.v>30"))
-    // 没提前选：过站后慢慢滑行等你选。
+    // 快到站时不弹卡片，不打扰开车
+    await p.waitForTimeout(400)
+    ok('到站前不弹选人', await g("g.phase==='run'&&!g.offers.length&&!document.querySelector('.stop')"))
+    // 过站后还是自己开，边开边选。
     await p.evaluate(() => {
       const s = nc.live.sim
       s.vehicles = []
@@ -223,11 +216,26 @@ const { chromium } = require('/app/node_modules/playwright')
       await g('g.offers.length>0&&g.hud.score===Math.round(s.score)&&g.hud.score>0'),
     )
     const s0 = await g('s.s')
-    await until(`s.s>${s0}+12`)
-    ok('选人时车没停', await g('s.v>5'))
+    await p.keyboard.down('ArrowRight')
+    await until(`s.s>${s0}+12&&s.vx>2`)
+    await p.keyboard.up('ArrowRight')
+    ok('选人时车照开，方向盘管用', await g("g.phase==='station'&&s.v>30"))
+    await p.keyboard.press('0')
+    await until("g.aiming==='exit'&&g.hud.aim>0.1")
     await p.keyboard.press('1')
-    await until("g.phase==='run'&&g.day===2")
-    ok('再过一天接着开，车速没断', await g('s.v>=30&&s.zone.from!==s.zone.to&&s.zone.at>s.s'))
+    ok(
+      '读条中途能换人',
+      await g("g.phase==='station'&&g.aiming===g.offers[0]&&!!document.querySelector('.pickrow .aim')"),
+    )
+    // 软件渲染两秒一帧，读条要走 24 帧，这里直接把时间推过去。
+    await p.evaluate(() => {
+      for (let i = 0; i < 30 && nc.useGame.getState().phase === 'station'; i++) nc.advance(0.05)
+    })
+    await until("g.phase==='run'&&g.day===1")
+    ok(
+      '选完接着开，车速和连击没断，开头有保护',
+      await g('s.v>=30&&s.combo>=7&&s.invulnerable>0&&s.zone.from!==s.zone.to&&s.zone.at>s.s'),
+    )
     await p.evaluate(() => {
       nc.live.sim.calmUntil = -1e9
       nc.live.sim.storm = 0

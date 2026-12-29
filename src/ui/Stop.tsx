@@ -3,7 +3,7 @@ import { CFG } from '../game/config'
 import { HABITS, activeCombos, type Offer } from '../game/passengers'
 import { STRETCH } from '../game/stretch'
 import { WEATHER, weatherName } from '../game/weather'
-import { choose, exitHighway, useGame } from '../session'
+import { aim, live, useGame } from '../session'
 
 const num = (n: number) => Math.round(n).toLocaleString('en-US')
 
@@ -28,23 +28,29 @@ export function Ahead({ day }: { day: number }) {
     </p>
   )
 }
+/** 选中后的读条，走完就定。 */
+function Bar() {
+  const t = useGame((s) => s.hud.aim)
+  return <i className="aim" style={{ transform: `scaleX(${t})` }} />
+}
 function Row({ offer, i }: { offer: Offer; i: number }) {
   const { member, habit, level } = offer.passenger,
     h = HABITS[habit],
-    { seated, choice } = useGame(),
+    { seated, choice, aiming } = useGame(),
     had = new Set(activeCombos(seated).map((c) => c.title)),
     combo = offer.upgrade ? [] : activeCombos([...seated, offer.passenger]).filter((c) => !had.has(c.title))
   return (
     <button
       className="pickrow"
       style={{ '--c': member.color } as React.CSSProperties}
-      aria-pressed={choice === offer}
+      aria-pressed={choice === offer || aiming === offer}
       onClick={(e) => {
-        choose(offer)
+        aim(offer)
         e.currentTarget.blur() // 焦点留着的话，空格喷氮气会变成再点一次
       }}
     >
       <kbd>{i + 1}</kbd>
+      {aiming === offer && <Bar />}
       <strong>
         {member.name} <em>{offer.upgrade ? `${h.title} 升到 ${level} 级` : h.title}</em>
       </strong>
@@ -57,11 +63,19 @@ function Row({ offer, i }: { offer: Offer; i: number }) {
     </button>
   )
 }
-/** 收费站：离站还有一段就递上来，边开边选；没选就慢慢滑行，卡片一直在原处。 */
+const NOTE = {
+  halt: '时间暂停了，慢慢选',
+  safe: '照常开就行，选好之前路上不来车',
+  live: '路上的车和沙暴都是真的，早点选好',
+  aim: '读完就定，中途能换',
+  done: '选好了，过站前还能换',
+}
+/** 收费站选人，三种做法见 difficulty.ts 的 stop。 */
 export function Stop() {
-  const { phase, offers, choice, hud, day, seated, route } = useGame(),
-    waiting = phase === 'station'
-  if (!offers.length) return null
+  const { phase, offers, choice, aiming, hud, day, seated, route } = useGame(),
+    waiting = phase === 'station',
+    { stop } = live.sim.rules
+  if (!offers.length || (phase !== 'station' && phase !== 'run')) return null
   const [next] = route[day + 1]!.weather,
     stake = (
       (1 + (day + 1) * CFG.stake.perDay) *
@@ -71,7 +85,7 @@ export function Stop() {
       .toFixed(2)
       .replace(/0$/, '')
   return (
-    <section className="stop" aria-label="收费站">
+    <section className={`stop ${stop}`} aria-label="收费站">
       <h2>
         {waiting ? (
           `第 ${day + 1} 段开完了，${seated.length < 3 ? '捎上谁？' : '升谁一级？'}`
@@ -87,19 +101,20 @@ export function Stop() {
       ))}
       <button
         className="pickrow leave"
-        aria-pressed={choice === 'exit'}
+        aria-pressed={choice === 'exit' || aiming === 'exit'}
         onClick={(e) => {
-          exitHighway()
+          aim('exit')
           e.currentTarget.blur()
         }}
       >
         <kbd>0</kbd>
-        <strong>下高速，带走 {num(hud.score + (waiting ? 0 : hud.pot))}</strong>
+        {aiming === 'exit' && <Bar />}
+        <strong>下高速，带走 {num(hud.score + (stop === 'live' ? hud.pot : 0))}</strong>
         <span>
           出站得分 ×{stake}，撞没了只剩 {num(hud.score * CFG.stake.crashKeep)}
         </span>
       </button>
-      {!waiting && <p className="note">{choice ? '选好了，直接冲过去' : '现在选好就不用减速'}</p>}
+      <p className="note">{NOTE[aiming ? 'aim' : choice ? 'done' : stop]}</p>
     </section>
   )
 }
