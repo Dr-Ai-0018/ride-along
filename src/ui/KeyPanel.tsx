@@ -1,11 +1,22 @@
 import { DIFFICULTY, difficulties, pedalOf } from '../game/difficulty'
 import { useEffect, useState } from 'react'
 import { WEATHER, WEATHERS, weatherName } from '../game/weather'
-import { GEARBOX, REST, setLevel, setVehicle, setGearbox, setWeather, useGame } from '../session'
+import {
+  GEARBOX,
+  REST,
+  setAutoGas,
+  setEase,
+  setTyre,
+  setLevel,
+  setVehicle,
+  setGearbox,
+  setWeather,
+  useGame,
+} from '../session'
 import { ACTIONS, keyName, rebind, resetKeys, useKeys } from './keys'
 
 export function LevelPick() {
-  const level = useGame((s) => s.level)
+  const { level, autoGas } = useGame()
   return (
     <div className="gearbox level" role="group" aria-label="难度">
       {difficulties.map((d) => (
@@ -15,7 +26,45 @@ export function LevelPick() {
       ))}
       <span>
         {DIFFICULTY[level].how}
-        {DIFFICULTY[level].coast !== null && `；${REST ? '触屏上油门自动' : pedalOf(DIFFICULTY[level])}`}
+        {DIFFICULTY[level].coast !== null &&
+          `；${autoGas ? '自动油门开着，不用一直踩' : pedalOf(DIFFICULTY[level])}`}
+      </span>
+    </div>
+  )
+}
+
+/** 驾驶辅助，和难度分开选，哪档都能开。 */
+export function HelpPick() {
+  const { autoGas, ease } = useGame()
+  return (
+    <div className="gearbox help" role="group" aria-label="辅助">
+      <button aria-pressed={autoGas} onClick={() => setAutoGas(!autoGas)}>
+        自动油门
+      </button>
+      <button aria-pressed={ease} onClick={() => setEase(!ease)}>
+        入弯减速
+      </button>
+      <span>
+        {autoGas ? '松手也一直踩着油门' : REST ? '右下角自己按油门' : '油门自己按'}
+        {ease ? '；急弯前自动收油点刹，漂移和喷氮气时不管' : '；急弯自己减速'}
+      </span>
+    </div>
+  )
+}
+
+/** 轮胎手感：原版，或者还在调的试车版。 */
+export function TyrePick() {
+  const tyre = useGame((s) => s.tyre)
+  return (
+    <div className="gearbox tyre" role="group" aria-label="轮胎">
+      <button aria-pressed={!tyre} onClick={() => setTyre(false)}>
+        原版轮胎
+      </button>
+      <button aria-pressed={tyre} onClick={() => setTyre(true)}>
+        轮胎试车版
+      </button>
+      <span>
+        {tyre ? '急弯踩满油会推出去，松油车头收回来；雨雪给油太猛会甩尾。不记成绩' : '一直以来的手感'}
       </span>
     </div>
   )

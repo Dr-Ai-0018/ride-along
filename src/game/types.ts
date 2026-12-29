@@ -114,6 +114,8 @@ export type GameEvent =
   | { type: 'sandwich'; points: number; x: number; s: number }
   /** 和对手撞上：谁赢，在哪。 */
   | { type: 'clash'; won: 1 | 0 | -1; points: number; x: number; s: number; left: number }
+  /** 试车版：湿滑路面给油太猛，车尾甩出去了。 */
+  | { type: 'tail'; side: number }
   /** 甩尾扫到旁边的车。 */
   | { type: 'tap'; side: number }
   | { type: 'swallow' }

@@ -8,7 +8,17 @@ import { Coach } from './Coach'
 import { Dial } from './Dial'
 import { Stop } from './Stop'
 import { keyName, useKeys } from './keys'
-import { DAY_NAME, REST, TIER_COLOR, live, nextView, simulateRequest, togglePause, useGame } from '../session'
+import {
+  DAY_NAME,
+  REST,
+  TIER_COLOR,
+  live,
+  nextView,
+  rest,
+  simulateRequest,
+  togglePause,
+  useGame,
+} from '../session'
 
 const hold = (on: () => void, off: () => void) => ({
   onPointerDown: (e: React.PointerEvent) => {
@@ -56,12 +66,15 @@ function Day() {
 const TOUCH = REST === 1,
   LAB = location.hash === '#lab'
 export function RunHud({ roster }: { roster: Member[] }) {
-  const { hud, seated, offers, popups, banner, mark, sunrise, view } = useGame(),
+  const { hud, seated, offers, popups, banner, mark, sunrise, view, autoGas } = useGame(),
     driftKey = TOUCH ? '漂移' : keyName(useKeys((s) => s.keys.drift)),
     next = CFG.tiers[hud.tier],
     danger = hud.sand
   return (
-    <div className={`hud ${view}`} style={{ '--tier': TIER_COLOR[hud.tier] } as React.CSSProperties}>
+    <div
+      className={`hud ${view}${autoGas ? '' : ' pedals'}`}
+      style={{ '--tier': TIER_COLOR[hud.tier] } as React.CSSProperties}
+    >
       <div className="heat" style={{ opacity: hud.heat > 0 ? 0.12 + hud.heat * 0.14 : 0 }} />
       <div className="edge" style={{ opacity: Math.min(1, danger * 0.75 + hud.engulf * 0.4) }} />
       {hud.duel?.move && <div className={`threat ${hud.duel.move}`} />}
@@ -254,7 +267,7 @@ export function RunHud({ roster }: { roster: Member[] }) {
           </p>
         ))}
       </div>
-      <div className="touch">
+      <div className={autoGas ? 'touch' : 'touch pedals'}>
         <button {...steer(-1)} aria-label="向左">
           ←
         </button>
@@ -265,11 +278,24 @@ export function RunHud({ roster }: { roster: Member[] }) {
           className="brake"
           {...hold(
             () => (live.input.throttle = -1),
-            () => (live.input.throttle = REST),
+            () => (live.input.throttle = rest()),
           )}
         >
           刹车
         </button>
+        {!autoGas && (
+          <button
+            className="gas"
+            {...hold(
+              () => (live.input.throttle = 1),
+              () => {
+                if (live.input.throttle > 0) live.input.throttle = 0
+              },
+            )}
+          >
+            油门
+          </button>
+        )}
         <button
           className="hand"
           {...hold(

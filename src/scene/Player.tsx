@@ -278,7 +278,7 @@ export function Player() {
     // 悬挂：侧倾、加速抬头、刹车点头，外加一点路面颠簸；轮子始终贴地。
     const soft = 1 - Math.exp(-dt * 7),
       bump = calm ? 0 : Math.sin(s.s * 0.9) * 0.004 + Math.sin(s.s * 0.37) * 0.007,
-      brakeOn = s.handbrake || s.drift !== 0 || (live.input.throttle < 0 && s.v > 0)
+      brakeOn = s.handbrake || s.drift !== 0 || (s.gas < 0 && s.v > 0)
     p.body.rotation.z += (s.vx * 0.0062 - p.body.rotation.z) * soft
     p.body.rotation.x += ((s.boosting ? 0.03 : brakeOn ? -0.026 : 0) - p.body.rotation.x) * soft
     p.body.position.y = bump

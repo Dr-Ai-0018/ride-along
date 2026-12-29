@@ -208,7 +208,11 @@ class Sound {
     set(this.rain.g.gain, s.inTunnel ? 0 : (inside ? 0.024 : 0.042) * s.sky.rain, 0.1)
     set(this.rain.f.frequency, inside ? 2600 : 5200)
     // 漂移和急刹的胎噪；倒车有滴滴声。
-    set(this.skid.g.gain, on && s.v > 4 && (s.drift || s.handbrake) ? (s.drift ? 0.2 : 0.12) : 0, 0.04)
+    set(
+      this.skid.g.gain,
+      on && s.v > 4 && (s.drift || s.handbrake) ? (s.drift ? 0.2 : 0.12) : on ? Math.abs(s.tail) * 0.16 : 0,
+      0.04,
+    )
     // 胎噪跟着路面变：干路低沉，湿路哗哗响，雪地闷而沙。
     const wet = s.inTunnel ? 0.1 : s.sky.wet * (1 - s.sky.snow),
       snow = s.inTunnel ? 0 : s.sky.snow,

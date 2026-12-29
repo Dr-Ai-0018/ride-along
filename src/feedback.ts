@@ -3,7 +3,7 @@ import { WEATHER } from './game/weather'
 import { LEVELS, QUALITY, frameStats, usePerf } from './perf'
 import { GEARBOX, REST, live, useGame } from './session'
 
-const VERSION = '第二十版'
+const VERSION = '第二十一版'
 /** 报错里可能带本机路径和网址，发群里之前去掉。 */
 export const scrubError = (s: string) =>
   s
@@ -72,7 +72,7 @@ export function report(words: string) {
     combo = r?.combo ?? g.hud.combo,
     tier = CFG.tiers[tierOf(combo) - 1]?.title,
     car =
-      `${s.rules.name}，` +
+      `${s.rules.name}，${s.tyre ? '轮胎试车版，' : ''}` +
       (s.vehicle === 'electric'
         ? '电车'
         : `油车 ${GEARBOX.find((x) => x.id === g.gearbox)?.name ?? ''}`.trim())

@@ -3,7 +3,7 @@ import { sound } from '../audio'
 import {
   choose,
   exitHighway,
-  REST,
+  rest,
   letGo,
   live,
   nextView,
@@ -25,7 +25,7 @@ export function useControls() {
     const sync = () => {
       const i = live.input
       i.steer = (any('right') ? 1 : 0) - (any('left') ? 1 : 0)
-      i.throttle = any('down') ? -1 : any('up') ? 1 : REST
+      i.throttle = any('down') ? -1 : any('up') ? 1 : rest()
       i.boost = any('boost')
       i.drift = any('drift')
       i.handbrake = any('handbrake')

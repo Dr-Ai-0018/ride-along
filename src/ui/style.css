@@ -960,6 +960,9 @@ h2 {
   font-size: 13px;
 }
 .level + .gearbox,
+.help + .gearbox,
+.tyre + .gearbox,
+.gearbox + .tyre,
 .vehicle + .gearbox,
 .gearbox.sky {
   margin-top: 10px;
@@ -1023,7 +1026,7 @@ h2 {
   }
 }
 @media (pointer: coarse) {
-  .gearbox:not(.sky, .vehicle, .quality, .level) {
+  .gearbox:not(.sky, .vehicle, .quality, .level, .help, .tyre) {
     display: none;
   }
 }
@@ -1072,6 +1075,13 @@ h2 {
 }
 .touch .brake {
   right: 146px;
+}
+/* 自己踩油门：油门占右下角，冲刺挪到它上面 */
+.touch .gas {
+  right: 12px;
+}
+.touch.pedals .go {
+  bottom: 90px;
 }
 
 .turn {
@@ -1649,4 +1659,21 @@ h2 {
 
 [hidden] {
   display: none !important;
+}
+
+/* 自己踩油门的手机布局：竖屏氮气条让出右边，横屏冲刺放在刹车上面，躲开转速表 */
+@media (pointer: coarse) and (max-width: 760px) {
+  .hud.pedals .gauge {
+    left: 14px;
+    transform: none;
+    width: calc(100vw - 100px);
+  }
+}
+@media (pointer: coarse) and (min-width: 761px) {
+  .touch.pedals .go {
+    right: 146px;
+  }
+  .touch.pedals .eye {
+    right: 218px;
+  }
 }

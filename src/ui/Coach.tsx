@@ -25,7 +25,7 @@ const learn = (id: Lesson) => {
 }
 /** 边开边教：到了用得上的那一刻才说一句，做到了就不再出现。 */
 export function Coach() {
-  const { hud, phase, banner } = useGame(),
+  const { hud, phase, banner, autoGas } = useGame(),
     keys = useKeys((s) => s.keys),
     touch = REST === 1,
     [, redraw] = useState(0)
@@ -58,7 +58,7 @@ export function Coach() {
       !!hud.turn?.sharp && hud.turn.away < 150,
       `急弯：往${hud.turn && hud.turn.dir > 0 ? '右' : '左'}打方向，同时按住${touch ? '漂移' : ` ${keyName(keys.drift)}`}`,
     ],
-    ['gas', !touch && t > 1.5 && t < 25, '按住 ↑ 踩油门，慢了会被沙暴追上'],
+    ['gas', !autoGas && t > 1.5 && t < 25, `按住${touch ? '油门' : ' ↑ 踩油门'}，慢了会被沙暴追上`],
     ['near', t > 9, '贴着别的车超过去，攒氮气、攒连击'],
     [
       'boost',

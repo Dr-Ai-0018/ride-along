@@ -5,7 +5,7 @@ import { sound } from '../audio'
 import { DIFFICULTY } from '../game/difficulty'
 import { bestAt } from '../game/stats'
 import { useRecords } from '../records'
-import { GearboxPick, LevelPick, SkyPick, VehiclePick } from './KeyPanel'
+import { GearboxPick, HelpPick, LevelPick, SkyPick, TyrePick, VehiclePick } from './KeyPanel'
 import { QualityPick } from './Say'
 import { keyName, useKeys } from './keys'
 import './home.css'
@@ -15,7 +15,7 @@ export type Panel = 'keys' | 'tune' | 'records' | 'medals' | 'say' | null
 
 /** 首页只留一件事：上车。其余的都收进下面一行。 */
 export function Home({ open }: { open: (p: Panel) => void }) {
-  const { best: normalBest, ready, vehicle, career, real, level } = useGame(),
+  const { best: normalBest, ready, vehicle, career, real, level, autoGas } = useGame(),
     best = useRecords((s) => bestAt(level, s.runs, normalBest)),
     keys = useKeys((s) => s.keys),
     today = new Date(),
@@ -42,7 +42,7 @@ export function Home({ open }: { open: (p: Panel) => void }) {
       {career.runs === 0 ? (
         <p className="first">
           {REST ? (
-            '左手转向，右手漂移和冲刺，油门自动'
+            `左手转向，右手漂移和冲刺，${autoGas ? '油门自动' : '油门在右下角'}`
           ) : (
             <>
               <kbd>←</kbd>
@@ -88,7 +88,7 @@ const Rule = ({ k, children }: { k: string; children: ReactNode }) => (
   </>
 )
 export function Tune({ onClose, openKeys }: { onClose: () => void; openKeys: () => void }) {
-  const { gearbox, vehicle, level } = useGame(),
+  const { gearbox, vehicle, level, autoGas } = useGame(),
     keys = useKeys((s) => s.keys)
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -104,14 +104,18 @@ export function Tune({ onClose, openKeys }: { onClose: () => void; openKeys: () 
     <main className="sheet tune">
       <h1>调车</h1>
       <LevelPick />
+      <HelpPick />
       <VehiclePick />
       <GearboxPick />
+      <TyrePick />
       <SkyPick />
       <QualityPick />
       <dl className="keys">
         <Rule k="← →">换道，贴着车超过去攒氮气</Rule>
         {REST ? (
-          <Rule k="刹车">松开会自动加速，太慢会被沙暴追上</Rule>
+          <Rule k={autoGas ? '刹车' : '油门'}>
+            {autoGas ? '松开会自动加速，太慢会被沙暴追上' : '右下角按住油门，太慢会被沙暴追上'}
+          </Rule>
         ) : (
           <Rule k="↑ ↓">
             {DIFFICULTY[level].coast === null

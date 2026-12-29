@@ -35,6 +35,25 @@ export const CFG = {
     grind: 0.45,
   },
   handbrake: { brake: 24 },
+  /** 轮胎试车版。press 是刹车踩满要几秒；lift、dive、squat 是松油、点刹、给油时车头抓地的增减；brake、drive 是刹车、给油吃掉的抓地；后轮超过 limit 就甩尾，out 是甩开时往外推多快。 */
+  tyre: {
+    press: 0.6,
+    lift: 0.15,
+    dive: 0.25,
+    squat: 0.16,
+    boost: 0.6,
+    brake: 0.8,
+    drive: 0.55,
+    wet: 0.9,
+    limit: 1.16,
+    snap: 6,
+    loose: 2.6,
+    catch: 5,
+    out: 5,
+    tell: 0.45,
+  },
+  /** 入弯减速辅助：弯里允许超出抓地多少倍，按每秒减多少来算提前量。 */
+  ease: { over: 1.6, brake: 16 },
   /** 弯道：k 是曲率（1/半径）。超过 grip 的离心力会把车往外推；漂移时只剩 hold 那么多。 */
   turn: {
     gentle: [0.0017, 0.0026],

@@ -141,6 +141,22 @@ const way = process.argv[2] === 'flat' ? 'flat' : 'upright'
   await fingers('touchEnd', [])
   await until('i.throttle===1')
   ok('刹车按住生效，松手接着走', true)
+  // 关掉自动油门：右下角多出油门，按住才走
+  await p.evaluate(() => nc.setAutoGas(false))
+  await p.locator('.touch .gas').waitFor()
+  await until('i.throttle===0')
+  await layout(
+    '自己踩油门',
+    '.touch button, .sound, .gauge, .seats, .day, .dial, .score, .quest, .duel, .coach, .turn, .pause',
+  )
+  await shot('gas', true)
+  const gas = { ...(await at('.touch .gas')), id: 2 }
+  await fingers('touchStart', [left, gas])
+  await until('i.steer===-1&&i.throttle===1')
+  await fingers('touchEnd', [])
+  await until('i.steer===0&&i.throttle===0')
+  ok('油门按住才走，能边走边转向', true)
+  await p.evaluate(() => nc.setAutoGas(true))
   await tap(/^暂停/)
   await until('g.paused')
   ok('能点到暂停', true)

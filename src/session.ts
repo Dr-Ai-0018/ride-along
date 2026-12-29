@@ -40,6 +40,7 @@ export interface Result {
   improvements: string[]
   medals: ReturnType<typeof promoted>
   saved: boolean
+  /** 试车版，不记成绩。 */ trial: boolean
   kept: number
   raw: number
   reason: 'crash' | 'storm' | 'exit' | 'clear'
@@ -103,6 +104,9 @@ export interface Hud {
   }
 }
 interface State {
+  /** 自动油门：松手也一直踩着，刹车时才松。 */ autoGas: boolean
+  /** 入弯减速：急弯前替你收油点刹。 */ ease: boolean
+  /** 轮胎试车版，不记成绩。 */ tyre: boolean
   road: Road
   /** 用的是站点递来的真实用量。 */ real: boolean
   phase: Phase
@@ -241,6 +245,9 @@ const FRIEND_WRECKS: WreckNote[] = [
 ]
 const mine = () => load<WreckNote | null>('nc:wreck', null)
 
+const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+/** 触屏是 1，键盘是 0。 */
+export const REST = TOUCH ? 1 : 0
 let runDay = ''
 function todayRoad() {
   const seed = dailySeed(runDay)
@@ -263,6 +270,9 @@ export const useGame = create<State>(() => ({
   ready: false,
   muted: load('nc:muted', false),
   level: firstLevel(),
+  autoGas: load<boolean>('nc:autogas', TOUCH) === true,
+  ease: load<boolean>('nc:ease', false) === true,
+  tyre: load<boolean>('nc:tyre', false) === true,
   vehicle: load<string>('nc:vehicle', 'fuel') === 'electric' ? 'electric' : 'fuel',
   gearbox: savedGearbox === 'manual' || savedGearbox === 'semi' ? savedGearbox : 'auto',
   weather: load<WeatherPick>('nc:weather', 'auto'),
@@ -319,13 +329,12 @@ const newLog = () => ({
   asked: -1,
 })
 let log = newLog()
-/** 手机没有油门键，默认一直踩着，刹车时才松。 */
-const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
-export const REST = TOUCH ? 1 : 0
+/** 什么都不按时油门在哪。 */
+export const rest = () => (get().autoGas ? 1 : 0)
 export const letGo = () =>
   Object.assign(live.input, {
     steer: 0,
-    throttle: REST,
+    throttle: rest(),
     boost: false,
     clutch: false,
     handbrake: false,
@@ -384,6 +393,8 @@ export function startRun(road: Road = 'free') {
   if (daily) live.sim.startDay(0)
   else fit(live.sim)
   live.sim.rules = DIFFICULTY[playing()]
+  live.sim.ease = get().ease
+  live.sim.tyre = trying()
   live.flame = '#6fd3ff'
   live.delivery = null
   live.seated = []
@@ -436,6 +447,8 @@ function enterDay(o: Offer | null) {
   const daily = get().road === 'daily'
   if (daily && phase === 'pick') live.sim = todayRoad()
   live.sim.rules = DIFFICULTY[playing()]
+  live.sim.ease = get().ease
+  live.sim.tyre = trying()
   live.sim.setPassengers(next)
   if (phase === 'pick') {
     live.sim.fresh()
@@ -490,10 +503,11 @@ function finish(reason: Result['reason']) {
     same = runs.find((r) => levelOf(r) === playing()),
     last = same?.score ?? (runs.length ? null : c.last),
     previous = bestAt(playing(), runs, normalBest)
-  const { rank, record, improvements } = placement(run, runs, previous, c.far)
-  add(run)
+  const { rank, record, improvements } = placement(run, runs, previous, c.far),
+    trial = s.tyre // 试车版手感不同，不进里程册，也不算成就
+  if (!trial) add(run)
   const { saved, medals: after } = useRecords.getState(),
-    best = Math.max(previous, kept)
+    best = trial ? previous : Math.max(previous, kept)
   if (reason === 'crash' || reason === 'storm')
     save('nc:wreck', {
       day: s.day,
@@ -507,8 +521,9 @@ function finish(reason: Result['reason']) {
     offers: [],
     choice: null,
     result: {
+      trial,
       rank,
-      improvements,
+      improvements: trial ? [] : improvements,
       medals: promoted(before, after),
       saved,
       kept,
@@ -519,7 +534,7 @@ function finish(reason: Result['reason']) {
       smashed: s.smashed,
       combo: s.bestCombo,
       best,
-      record,
+      record: record && !trial,
       top: log.top,
       sawSunrise: s.sawSunrise,
       where: `第 ${s.day + 1} 段 ${clockText(s.clock)} 的${THEMES[s.themeHere].name}`,
@@ -567,6 +582,24 @@ export const playing = (): Difficulty => (get().road === 'daily' ? 'normal' : ge
 export const setLevel = (level: Difficulty) => {
   save('nc:level', level)
   set({ level })
+}
+/** 手机默认开，键盘默认关。 */
+export const setAutoGas = (autoGas: boolean) => {
+  save('nc:autogas', autoGas)
+  set({ autoGas })
+  letGo()
+}
+/** 这一把是不是试车版；今日之路不参加，所有人手感一样。 */
+export const trying = () => get().tyre && get().road !== 'daily'
+export const setTyre = (tyre: boolean) => {
+  save('nc:tyre', tyre)
+  live.sim.tyre = tyre
+  set({ tyre })
+}
+export const setEase = (ease: boolean) => {
+  save('nc:ease', ease)
+  live.sim.ease = ease
+  set({ ease })
 }
 export const setVehicle = (vehicle: VehicleType) => {
   save('nc:vehicle', vehicle)
@@ -804,6 +837,9 @@ function react(e: GameEvent) {
       popup({ text: `他俩撞一起了 +${e.points.toLocaleString('en-US')}`, tone: 'gold', side: 0 })
       live.shake = Math.max(live.shake, 0.4)
       freeze(0.18, 0.3)
+      break
+    case 'tail':
+      popup({ text: '车尾甩出去了，松油门', tone: 'bad', side: e.side })
       break
     case 'clash':
       popup({

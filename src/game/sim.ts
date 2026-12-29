@@ -100,6 +100,11 @@ export class Sim {
   handbrake = false
   /** 漂移方向，0 是没在漂。 */ drift = 0
   gas = 0
+  /** 轮胎试车版开没开；tail 是车尾甩开多少，带方向；foot 是刹车踩了多深。 */ tyre = false
+  tail = 0
+  foot = 0
+  tailAt = 0
+  /** 入弯减速辅助开没开。 */ ease = false
   /** 油门踩下去多深，只有要自己踩油门的难度用。 */ pedal = 0
   /** 这一局的难度。 */ rules: Rules = DIFFICULTY.normal
   /** 氮气上次烧完的时刻、上一步按没按氮气。 */ spentAt = -9
@@ -298,7 +303,7 @@ export class Sim {
     this.clutch = this.handbrake = false
     this.shiftLock = this.stopped = this.drift = 0
     this.slide = { t: 0, bend: 0, points: 0, out: 0, turn: -1 }
-    this.slip = this.scraping = this.k = 0
+    this.slip = this.scraping = this.k = this.tail = this.foot = 0
     this.paid = -1
     this.far = this.s
     this.calmUntil = -1e9
@@ -410,7 +415,7 @@ export class Sim {
     const want = Math.max(0, Math.min(top, room < 40 ? lead.v + room * 0.35 : 99))
     this.v += clamp(want - this.v, -(room < 40 ? 26 : brake) * dt, 10 * dt)
     this.boosting = this.handbrake = this.clutch = false
-    this.drift = this.slip = this.k = this.scraping = 0
+    this.drift = this.slip = this.k = this.scraping = this.tail = 0
     this.time += dt
     const lane = laneX(clamp(Math.round(this.x / CFG.laneW + (CFG.lanes - 1) / 2), 0, CFG.lanes - 1))
     this.vx += (clamp((lane - this.x) * 1.5, -3, 3) - this.vx) * Math.min(1, dt * 5)

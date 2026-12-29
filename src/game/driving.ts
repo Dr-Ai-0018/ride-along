@@ -1,15 +1,17 @@
 import { CFG, ROAD_HALF } from './config'
 import { clamp } from './rng'
 import type { Input } from './types'
+import { ease } from './ease'
 import { motor } from './motor'
 import { pull } from './gearbox'
+import { tyre } from './tyre'
 import { sliding } from './drift'
 import { bank, addCombo } from './scoring'
 import type { Sim } from './sim'
 
 /** 车身此刻横着多少；画面和碰撞读同一个值。 */
 export function settleYaw(sim: Sim, dt: number) {
-  const to = -sim.vx * 0.012 - sim.drift * (0.42 + Math.min(0.3, Math.abs(sim.k) * 60))
+  const to = -sim.vx * 0.012 - sim.drift * (0.42 + Math.min(0.3, Math.abs(sim.k) * 60)) - sim.tail * 0.3
   sim.yaw += (to - sim.yaw) * (1 - Math.exp(-dt * (sim.drift ? 7.5 : 12)))
 }
 
@@ -22,7 +24,8 @@ function fade(sim: Sim) {
   sim.invulnerable = Math.max(sim.invulnerable, sec)
   sim.glowUntil = sim.time + sec
 }
-export function drive(sim: Sim, dt: number, input: Input) {
+export function drive(sim: Sim, dt: number, pressed: Input) {
+  const input = ease(sim, pressed)
   const C = CFG,
     burst = sim.level('burst'),
     heavy = sim.level('heavy'),
@@ -73,26 +76,28 @@ export function drive(sim: Sim, dt: number, input: Input) {
     const { target, rate } = pull(sim, dt, input, burst)
     sim.v += clamp(target - sim.v, -rate * dt, rate * dt)
   }
+  const bite = tyre(sim, dt, input)
   // 车不动就转不动；漂移时横着滑得更快。
   const want =
     input.steer *
     C.steer.speed *
     (heavy ? 0.93 : 1) *
+    bite.turn *
     clamp(Math.abs(sim.v) / C.steer.full, 0, 1) *
     (!sim.drift ? 1 : sim.slide.bend > 0 ? C.drift.side / C.steer.speed : C.drift.straight.side)
-  const bite = C.steer.accel * Math.min(1.2, sim.grip) * dt // 路越滑，打了方向车头越慢才跟上
-  sim.vx += clamp(want - sim.vx, -bite, bite)
+  const quick = C.steer.accel * Math.min(1.2, sim.grip) * dt // 路越滑，打了方向车头越慢才跟上
+  sim.vx += clamp(want - sim.vx, -quick, quick)
   settleYaw(sim, dt)
   // 离心力：抓地力以内车自己跟着弯走，超出的部分把车往外推；漂着的时候推得很轻。
   sim.k = sim.turnAt(sim.s)
-  const over = Math.max(0, Math.abs(sim.k) * sim.v * sim.v - C.turn.grip * sim.grip),
+  const over = Math.max(0, Math.abs(sim.k) * sim.v * sim.v - C.turn.grip * sim.grip * bite.hold),
     out = -Math.sign(sim.k)
   const push =
     out *
     (sim.drift && sim.slide.bend > 0
       ? (C.drift.push / sim.grip) * Math.min(1, over / 3)
       : Math.min(C.turn.max, over * C.turn.slip))
-  sim.slip += (push - sim.slip) * (1 - Math.exp(-dt * 6))
+  sim.slip += (push + bite.out - sim.slip) * (1 - Math.exp(-dt * 6))
   sim.x += (sim.vx + sim.slip) * dt
   const lim = ROAD_HALF - C.car.halfW - 0.15,
     right = lim + sim.rampWidth(sim.s),

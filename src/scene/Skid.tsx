@@ -82,8 +82,8 @@ export function Skid() {
   }, [])
   useFrame(() => {
     const s = live.sim,
-      sliding = s.drift !== 0 || s.handbrake,
-      braking = live.input.throttle < 0 && s.v > 14,
+      sliding = s.drift !== 0 || s.handbrake || Math.abs(s.tail) > 0.3,
+      braking = s.gas < 0 && s.v > 14,
       snowy = !s.inTunnel && s.sky.snow > 0.3,
       wet = !s.inTunnel && s.sky.wet > 0.3,
       kind = snowy ? RUT : sliding || (braking && !wet) ? RUBBER : wet ? WATER : -1,
