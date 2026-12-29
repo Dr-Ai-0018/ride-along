@@ -276,14 +276,19 @@ export function driveRival(sim: Sim, dt: number) {
       flat = 200
     let want = lead > 45 ? engine - 7 : engine
     // 高难度的冲到前面不急着跑远，收着油等你，快到终点再全力冲。
-    const linger = sim.rules.graze > 0 && r.state === 'race' && lead > 18 && r.finish - o.s > 260
+    const hard = sim.rules.graze > 0,
+      linger = hard && r.state === 'race' && lead > 18 && r.finish - o.s > 260
     if (linger) want = clamp(sim.v - 5, 30, engine)
     if (post && !r.ahead && r.stun <= 0 && Math.abs(lead) < 60 && r.state !== 'done')
       want = Math.max(24, sim.v - (lead - postLead(sim, o, post)) * 1.6)
     else if (r.state === 'chase') {
       // 同伙还在前面等着，就先远远跟着，等你开到他跟前再一起上。
       const mate = sim.vehicles.some((q) => q !== o && q.rival?.ahead && !q.fly)
-      want = r.ahead ? clamp(sim.v - 24, 20, engine) : mate ? Math.max(24, sim.v - (lead + 35)) : flat
+      want = r.ahead
+        ? clamp(sim.v - (hard ? clamp((lead - 25) / 5, 0, 24) : 24), 20, engine)
+        : mate
+          ? Math.max(24, sim.v - (lead + 35))
+          : flat
     } else if (r.state === 'done') want = lead > 0 && sim.v < engine - 6 ? engine : engine - 16
     else if (m?.hold) {
       if (m.wind >= CFG.pincer.lock) m.hold = Math.max(1, sim.v)
