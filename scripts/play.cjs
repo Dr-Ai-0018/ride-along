@@ -209,6 +209,7 @@ const { chromium } = require('/app/node_modules/playwright')
       const s = nc.live.sim
       s.vehicles = []
       s.s = s.dayStart + s.dayLength - 5
+      s.x = -4 // 刚下匝道时贴着右护栏，往右打不动
     })
     await until("g.phase==='station'")
     ok(

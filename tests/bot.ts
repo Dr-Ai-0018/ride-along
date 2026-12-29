@@ -4,7 +4,7 @@ import { makeOffers, seat, type Passenger } from '../src/game/passengers'
 import { makeRng } from '../src/game/rng'
 import { Sim } from '../src/game/sim'
 import type { WeatherPick } from '../src/game/weather'
-import { SIZE } from '../src/game/types'
+import { SIZE, type GameEvent } from '../src/game/types'
 import { assignHabits, demoUsage } from '../src/game/usage'
 
 /** 会犯错的机器人：每隔 react 秒才看一次路，用来粗略模拟不同水平的人。 */
@@ -16,6 +16,8 @@ export function playBot(
   weather: WeatherPick = 'drizzle',
   vehicle: VehicleType = 'fuel',
   level: Difficulty = 'normal',
+  /** 想数点什么就从这里听。 */
+  hear: (e: GameEvent, sim: Sim) => void = () => {},
 ) {
   const usage = demoUsage(),
     habits = assignHabits(usage.friends),
@@ -108,8 +110,11 @@ export function playBot(
       boost: boost && sim.time > squeezed.until,
     })
     for (const e of sim.drain()) {
+      hear(e, sim)
       if (e.type === 'windup')
         alarm = { at: sim.time + react * (0.7 + r() * 0.6), until: sim.time + 1.25, side: e.side }
+      if (e.type === 'box')
+        alarm = { at: sim.time + react * (0.7 + r() * 0.6), until: sim.time + 1.6, side: 0 }
       if (e.type === 'pincer') squeezed = { at: sim.time + react * (0.7 + r() * 0.6), until: sim.time + 1.5 }
       if (e.type === 'dayEnd') {
         days++

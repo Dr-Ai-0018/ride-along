@@ -1,7 +1,7 @@
 import { handsOn, DIFFICULTY, type Rules } from './difficulty'
 import { clockAt, goldenMultiplier, isNight, SUNRISE } from './daylight'
 import { dayTraffic, type Habit, type Member, type Usage } from './usage'
-import type { Can, GameEvent, Input, Vehicle, Wreck, WreckNote } from './types'
+import type { Can, GameEvent, Input, Plan, Vehicle, Wreck, WreckNote } from './types'
 import { activeCombos, makeQuest, type Passenger, type Quest } from './passengers'
 import {
   CFG,
@@ -147,7 +147,9 @@ export class Sim {
   shiftLock = 0
   rivalAt = 0
   rivalsLeft = 0
-  /** 最早什么时候能再包夹。 */ pincerAt = 0
+  /** 最早什么时候能再一起动手，这次用哪招。 */ pincerAt = 0
+  team: 'pincer' | 'box' | null = null
+  /** 上一招，下一招不重样。 */ lastPlan: Plan | null = null
   merged = true
   // 随机数和各类计时。rng 管路况，luck 管运气。
   rng: Rng

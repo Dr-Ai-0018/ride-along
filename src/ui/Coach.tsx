@@ -3,7 +3,7 @@ import { REST, live, useGame } from '../session'
 import { keyName, useKeys } from './keys'
 
 const KEY = 'nc:taught'
-type Lesson = 'gas' | 'near' | 'boost' | 'drift' | 'clash' | 'sand'
+type Lesson = 'gas' | 'near' | 'boost' | 'drift' | 'clash' | 'sand' | 'brake' | 'box' | 'both'
 const taught = new Set<string>(
   (() => {
     try {
@@ -30,7 +30,11 @@ export function Coach() {
     touch = REST === 1,
     [, redraw] = useState(0)
   useEffect(() => {
-    const off = (e: { type: string }) => {
+    const off = (e: { type: string; what?: string }) => {
+      // 新招亮灯时讲一次怎么躲，讲过就行。
+      const trick =
+        ({ box: 'box', pincer: 'both' } as const)[e.type as 'box'] ?? (e.what === 'brake' && 'brake')
+      if (trick) setTimeout(() => learn(trick), 2500)
       const id = ({ near: 'near', boost: 'boost', clash: 'clash', escape: 'sand', drift: 'drift' } as const)[
         e.type as 'near'
       ]
@@ -52,7 +56,14 @@ export function Coach() {
       hud.sand > 0.35,
       touch ? '沙暴贴上来了，按住冲刺甩开它' : `沙暴贴上来了，踩住 ↑，按 ${keyName(keys.boost)} 甩开它`,
     ],
-    ['clash', !!hud.duel?.move, '他要撞你。速度比他快就能撞赢，踩刹车可以躲开'],
+    ['brake', hud.duel?.move === 'front', '他要急刹。换条道让开，或者喷氮气顶开他'],
+    ['box', hud.duel?.move === 'box', '前后夹过来了。换条道，他俩会撞到一起'],
+    ['both', hud.duel?.move === 'both', '左右夹过来了。急刹，他俩会撞到一起'],
+    [
+      'clash',
+      ['left', 'right', 'back'].includes(hud.duel?.move ?? ''),
+      '他要撞你。速度比他快就能撞赢，踩刹车可以躲开',
+    ],
     [
       'drift',
       !!hud.turn?.sharp && hud.turn.away < 150,

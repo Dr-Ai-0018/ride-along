@@ -26,7 +26,7 @@ import { THEMES, planRoute } from './game/themes'
 import { planStretch, type Stretch } from './game/stretch'
 import { sandNear } from './game/storm'
 import { tagOf } from './game/rival'
-import type { GameEvent, Input, WreckNote } from './game/types'
+import type { GameEvent, Input, Rival, WreckNote } from './game/types'
 import { assignHabits, demoUsage, type Member, type Usage } from './game/usage'
 import { WEATHER, forecast, weatherName, turnTo, type Weather, type WeatherPick } from './game/weather'
 
@@ -109,7 +109,9 @@ export interface Hud {
     hpMax: number
     nitro: number
     boosting: boolean
-    /** 他要动手了：从左、从右、从后面。 */ move: null | 'left' | 'right' | 'back' | 'both'
+    /** 他要动手了：从左、从右、从后面、在前面急刹、左右一起、前后一起。 */
+    move: null | 'left' | 'right' | 'back' | 'front' | 'both' | 'box'
+    /** 还在前面等你。 */ ahead: boolean
   }
 }
 interface State {
@@ -702,6 +704,14 @@ export function simulateRequest(m: Member) {
   }
 }
 
+/** 堵路要等亮了刹车灯才算动手；贴边不撞你，不报警。 */
+function moveOf({ move: m }: Rival) {
+  if (!m || m.kind === 'wall') return null
+  if (m.team) return m.kind === 'side' ? 'both' : 'box'
+  if (m.kind === 'block') return m.wind <= CFG.rival.lamp ? 'front' : null
+  return m.kind === 'rear' ? 'back' : m.dir > 0 ? 'left' : 'right'
+}
+
 function snapshot() {
   const s = live.sim,
     foe = s.vehicles
@@ -752,15 +762,8 @@ function snapshot() {
               hpMax: r.hpMax,
               nitro: r.nitro,
               boosting: r.boosting,
-              move: !r.move
-                ? null
-                : r.move.hold
-                  ? 'both'
-                  : r.move.kind === 'rear'
-                    ? 'back'
-                    : r.move.dir > 0
-                      ? 'left'
-                      : 'right',
+              ahead: r.ahead,
+              move: moveOf(r),
               lead: s.s - foe.s,
               left: r.state === 'race' ? Math.max(0, r.finish - s.s) : 0,
               racing: r.state === 'race',
@@ -868,8 +871,15 @@ function react(e: GameEvent) {
       break
     case 'rival':
       if (e.stage === 'coming')
-        popup({ text: `${e.name} 追上来了，${e.tag}`, tone: 'friend', side: 0, color: e.color })
+        popup({
+          text: `${e.name} ${e.ahead ? '在前面等你' : '追上来了'}，${e.tag}`,
+          tone: 'friend',
+          side: 0,
+          color: e.color,
+        })
       else if (e.stage === 'race') popup({ text: '比谁先到前面！', tone: 'bank', side: 0, color: e.color })
+      else if (e.stage === 'gone')
+        popup({ text: `${e.name} 没追上你`, tone: 'friend', side: 0, color: e.color })
       else if (e.stage === 'lose') popup({ text: `${e.name} 赢了这局`, tone: 'bad', side: 0 })
       else {
         popup({
@@ -882,7 +892,21 @@ function react(e: GameEvent) {
       }
       break
     case 'windup':
-      popup({ text: e.side ? '他要别你！' : '后面冲过来了！', tone: 'bad', side: e.side })
+      popup({
+        text: { side: '他要别你！', rear: '后面冲过来了！', brake: '他要急刹，快让开！' }[e.what],
+        tone: 'bad',
+        side: e.side,
+      })
+      break
+    case 'crowd':
+      popup({
+        text: e.what === 'block' ? '他堵在你前面了' : '他贴着你，不让你变道',
+        tone: 'bad',
+        side: e.side,
+      })
+      break
+    case 'box':
+      popup({ text: '一前一后夹过来了，快变道！', tone: 'bad', side: 0 })
       break
     case 'pincer':
       popup({ text: '两个人夹过来了，急刹！', tone: 'bad', side: 0 })
@@ -901,7 +925,9 @@ function react(e: GameEvent) {
           e.won > 0
             ? `你更快 +${e.points.toLocaleString('en-US')}${e.left ? `，他还剩 ${e.left} 格` : ''}`
             : e.won < 0
-              ? '他更快，被撞了'
+              ? e.braked
+                ? '他急刹，你追尾了'
+                : '他更快，被撞了'
               : '差不多快，弹开了',
         tone: e.won > 0 ? 'smash' : e.won < 0 ? 'bad' : 'near',
         side: 0,

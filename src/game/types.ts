@@ -38,6 +38,8 @@ export interface Rival {
   ram: number
   gas: number
   corner: number
+  /** 不喷氮气能跑多快，米每秒；要再快只能喷氮气。 */
+  engine: number
   nitro: number
   boosting: boolean
   /** 被撞懵的时间、两次对撞之间的间隔、离下次动手还有多久。 */
@@ -46,17 +48,25 @@ export interface Rival {
   itch: number
   /** 正在动手：先作势 wind 秒，再扑 go 秒。 */
   move: null | {
-    kind: 'side' | 'rear'
+    kind: 'side' | 'rear' | 'block' | 'wall'
     wind: number
     go: number
     dir: number
     /** 包夹时锁住的车速。 */ hold?: number
+    /** 两个人一起动的手，方向定了就不改。 */ team?: boolean
   }
-  /** 准备包夹时该在你哪一侧；0 是不包夹。 */
-  aside: number
+  /** 还在前面等你，没开始比。 */
+  ahead: boolean
+  /** 下一招想用什么，想了多久还没找到机会。 */
+  plan: null | Plan
+  tried: number
+  /** 动手前要占的位置：你的哪一侧（0 是同一条道）、比你靠前几米。 */
+  post: null | { side: number; lead: number }
   /** 被撞出去的横向速度。 */
   push: number
 }
+/** 单个对手的招：别车、从后面顶、堵在前面急刹、有车挡着时贴住你不让变道。 */
+export type Plan = 'side' | 'rear' | 'block' | 'wall'
 export interface Can {
   id: number
   x: number
@@ -101,19 +111,23 @@ export type GameEvent =
   | { type: 'goldAhead'; x: number }
   | {
       type: 'rival'
-      stage: 'coming' | 'race' | 'win' | 'lose' | 'ko'
+      stage: 'coming' | 'race' | 'win' | 'lose' | 'ko' | 'gone'
       tag?: string
+      ahead?: boolean
       name: string
       color: string
       points: number
     }
   /** 对手要动手了；side 是从哪边来，0 是后面。 */
-  | { type: 'windup'; side: number }
+  | { type: 'windup'; side: number; what: 'side' | 'rear' | 'brake' }
+  /** 堵在你前面、贴着你不让变道：还没动手，先告诉你。 */
+  | { type: 'crowd'; what: 'block' | 'wall'; side: number }
   /** 两个对手一起夹过来；夹空了他俩互撞。 */
   | { type: 'pincer' }
+  | { type: 'box' }
   | { type: 'sandwich'; points: number; x: number; s: number }
   /** 和对手撞上：谁赢，在哪。 */
-  | { type: 'clash'; won: 1 | 0 | -1; points: number; x: number; s: number; left: number }
+  | { type: 'clash'; won: 1 | 0 | -1; points: number; x: number; s: number; left: number; braked: boolean }
   /** 试车版：湿滑路面给油太猛，车尾甩出去了。 */
   | { type: 'tail'; side: number }
   /** 甩尾扫到旁边的车。 */

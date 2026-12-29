@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CFG } from '../src/game/config'
 import { DIFFICULTY, type Difficulty } from '../src/game/difficulty'
 import { makeRival } from '../src/game/rival'
 import { Sim } from '../src/game/sim'
@@ -7,7 +8,7 @@ import { demoUsage } from '../src/game/usage'
 
 const u = demoUsage()
 /** 空的直路，两个对手已经一左一右贴着你。 */
-function pair(level: Difficulty, seed = 1) {
+function pair(level: Difficulty, seed = 1, team: 'pincer' | 'box' = 'pincer') {
   const s = new Sim(u, seed)
   s.rules = DIFFICULTY[level]
   s.setPassengers([])
@@ -16,6 +17,7 @@ function pair(level: Difficulty, seed = 1) {
   s.spawnAt = 1e9
   s.rivalsLeft = 0
   s.x = 0
+  if (s.rules.team.includes(team)) s.team = team
   s.v = 45
   s.pedal = 1
   s.storm = 150
@@ -89,6 +91,120 @@ describe('包夹', () => {
   it('困难和以下不会包夹', () => {
     for (const level of ['kids', 'easy', 'normal', 'hard'] as const)
       expect(play(pair(level), 'none')).not.toContain('pincer')
+  })
+})
+
+describe('一前一后', () => {
+  /** 前后各一个，已经在你这条道上。react 秒后往旁边让，或者不动。 */
+  const box = (dodge: boolean, level: Difficulty = 'extreme') => {
+    const s = pair(level, 1, 'box')
+    s.vehicles.forEach((o, i) => {
+      Object.assign(o, { x: 0, s: s.s + (i ? -14 : 14) })
+      o.rival!.nitro = 80
+    })
+    const seen: string[] = []
+    let at = 1e9
+    for (let i = 0; i < 240; i++) {
+      const go = dodge && s.time > at + 0.35 && Math.abs(s.x) < 3.6
+      s.step(1 / 60, { steer: go ? 1 : 0, throttle: 0.5, boost: false })
+      for (const e of s.drain()) {
+        if (e.type === 'box') at = s.time
+        seen.push(e.type)
+      }
+      if (s.time > at + 2.4) break
+    }
+    return seen
+  }
+  it('变道躲开，他俩追尾；站着不动要吃亏', () => {
+    const out = box(true)
+    expect(out).toContain('box')
+    expect(out).toContain('sandwich')
+    expect(out).not.toContain('hit')
+    const stay = box(false)
+    expect(stay).toContain('hit')
+    expect(stay).not.toContain('sandwich')
+  })
+  it('普通和以下不会前后夹', () => {
+    for (const level of ['kids', 'easy', 'normal'] as const) expect(box(false, level)).not.toContain('box')
+  })
+})
+
+describe('车速讲理', () => {
+  it('没喷氮气就跑不过自己的极速，加速也不会比你的车猛', () => {
+    for (const level of ['normal', 'hell'] as const)
+      for (let seed = 1; seed < 9; seed++) {
+        const s = new Sim(u, seed)
+        s.rules = DIFFICULTY[level]
+        s.startDay(3)
+        s.pedal = 1
+        const was = new Map<number, { v: number; fuel: number; on: boolean }>()
+        for (let k = 0; k < 60 * 40 && !s.dead; k++) {
+          s.armor = 9
+          s.storm = 150
+          s.step(1 / 60, { steer: 0, throttle: 1, boost: k % 600 < 150 })
+          s.drain()
+          for (const o of s.vehicles) {
+            const r = o.rival,
+              p = was.get(o.id)
+            if (!r || o.fly) continue
+            const top = r.engine + s.pace * CFG.speed.perDay
+            if (p && r.cool <= 0 && !r.boosting) {
+              expect(o.v).toBeLessThanOrEqual(Math.max(top, p.v) + 1e-3)
+              expect(o.v - p.v).toBeLessThanOrEqual(CFG.speed.accel / 60 + 1e-6)
+            }
+            if (p?.on && r.boosting) expect(r.nitro).toBeLessThanOrEqual(p.fuel)
+            was.set(o.id, { v: o.v, fuel: r.nitro, on: r.boosting })
+          }
+        }
+      }
+  })
+  it('喷氮气一直跑，能把没气的对手甩掉', () => {
+    const s = pair('normal')
+    s.vehicles.splice(1)
+    const o = s.vehicles[0]!
+    o.rival!.gas = 0
+    for (let i = 0; i < 60 * 14 && o.rival!.state === 'race'; i++) {
+      s.nitro = 100
+      s.storm = 150
+      s.turns = []
+      s.step(1 / 60, { steer: 0, throttle: 1, boost: true })
+    }
+    expect(s.beaten).toBe(1)
+  })
+})
+
+describe('单人堵路', () => {
+  const block = (level: Difficulty, steer: number) => {
+    const s = pair(level)
+    s.vehicles.splice(1)
+    const o = s.vehicles[0]!
+    Object.assign(o, { x: 0, s: s.s + 14 })
+    Object.assign(o.rival!, { plan: 'block', itch: 0 })
+    const seen: string[] = []
+    let at = 1e9
+    for (let i = 0; i < 300; i++) {
+      s.step(1 / 60, {
+        steer: s.time > at + 0.35 && Math.abs(s.x) < 3.6 ? steer : 0,
+        throttle: 0,
+        boost: false,
+      })
+      for (const e of s.drain()) {
+        if (e.type === 'windup') at = s.time
+        seen.push(e.type === 'clash' && e.braked ? 'braked' : e.type)
+      }
+      if (s.time > at + 1.6) break
+    }
+    return seen
+  }
+  it('先堵着，亮灯，再急刹；让开没事，不让就追尾', () => {
+    expect(block('normal', 0)).toEqual(expect.arrayContaining(['crowd', 'windup', 'braked', 'hit']))
+    expect(block('normal', 1)).toContain('windup')
+    expect(block('normal', 1)).not.toContain('hit')
+  })
+  it('简单档只堵路，不急刹', () => {
+    const seen = block('easy', 0)
+    expect(seen).toContain('crowd')
+    expect(seen).not.toContain('windup')
   })
 })
 

@@ -200,7 +200,10 @@ export function RunHud({ roster }: { roster: Member[] }) {
             </>
           ) : (
             <span>
-              在你身后 <b className="n">{Math.round(Math.max(0, hud.duel.lead))}</b> 米，正在追
+              {hud.duel.ahead ? '在前面' : '在你身后'}{' '}
+              <b className="n">{Math.round(Math.max(0, hud.duel.ahead ? -hud.duel.lead : hud.duel.lead))}</b>{' '}
+              米，
+              {hud.duel.ahead ? '等着你' : '正在追'}
             </span>
           )}
         </div>

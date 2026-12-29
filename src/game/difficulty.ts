@@ -22,7 +22,9 @@ export interface Rules {
   pair: number
   /** 过站怎么选人：halt 时间暂停等你；safe 接着开，路是空的，不会出事；live 进站前就边开边选，车流沙暴都是真的。 */
   stop: 'halt' | 'safe' | 'live'
-  /** 两个对手会不会配合包夹。 */ pincer: boolean
+  /** 两个对手一起来时会哪些配合：pincer 左右包夹，box 一前一后。 */ team: ('pincer' | 'box')[]
+  /** 对手的发动机快多少，米每秒。 */ engine: number
+  /** 堵在前面的会不会故意急刹。 */ brake: boolean
 }
 
 const normal: Rules = {
@@ -42,7 +44,9 @@ const normal: Rules = {
   foes: 0,
   pairFrom: 3,
   pair: 0.45,
-  pincer: false,
+  team: [],
+  engine: 0,
+  brake: true,
   stop: 'safe',
 }
 export const DIFFICULTY: Record<Difficulty, Rules> = {
@@ -68,6 +72,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     armor: 4,
     traffic: 0.8,
     truck: 0.12,
+    brake: false,
     afterglow: 0.6,
     storm: -4,
     keep: true,
@@ -84,13 +89,15 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     storm: 2,
     rescue: 30,
     coast: 25,
+    team: ['box'],
+    engine: 1,
     stop: 'live',
   },
   extreme: {
     ...normal,
     name: '极难',
     rate: 2.8,
-    how: '车况 2 格，过站不修车；对手成对来，左右包夹',
+    how: '车况 2 格，过站不修车；对手成对来，左右包夹、前后夹击',
     armor: 2,
     traffic: 1.16,
     truck: 0.2,
@@ -102,7 +109,8 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     foes: 1,
     pairFrom: 0,
     pair: 0.7,
-    pincer: true,
+    team: ['pincer', 'box'],
+    engine: 3,
     stop: 'live',
   },
   hell: {
@@ -121,7 +129,8 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     foes: 1,
     pairFrom: 0,
     pair: 0.85,
-    pincer: true,
+    team: ['pincer', 'box'],
+    engine: 4,
     stop: 'live',
   },
 }

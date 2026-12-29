@@ -95,9 +95,19 @@ export const CFG = {
     from: 0.12,
     spread: 0.2,
     rest: [180, 260],
-    behind: 75,
+    behind: 60,
     race: 950,
     pace: 57,
+    /** 发动机随机多快几米每秒、越往后再快多少；gone 是落后多远就算甩掉；ahead 是在前面多远等你；front 是几成机会在前面等。 */
+    spare: 3,
+    grow: 4,
+    gone: 140,
+    ahead: 330,
+    front: 0.35,
+    /** 堵在前面：横着跟你多快，堵几秒，提前几秒亮刹车灯。 */
+    shadow: 4.5,
+    block: 2.4,
+    lamp: 0.7,
     points: 900,
     nitro: 30,
     hp: 2,
@@ -105,11 +115,12 @@ export const CFG = {
     heavy: 20,
     side: 0.8,
     points2: 260,
-    boost: 15,
     lunge: 9.5,
   },
   /** 两个对手配合包夹：亮灯多久再扑、最后多久锁住车速不再跟你、两次隔多久，让他俩互撞给多少。 */
   pincer: { wind: 1, lock: 0.55, rest: 11, points: 1500, nitro: 25, thin: 0.2 },
+  /** 一前一后夹：前车离你多远、后车离你多远、亮灯多久。 */
+  box: { front: 14, back: 14, wind: 1 },
   /** 困难档起的油门：踩满和松完各要几秒，松手时油车每秒掉多少。 */
   pedal: { down: 0.6, up: 0.4, drag: 8 },
   steer: { speed: 13.5, accel: 78, full: 12 },

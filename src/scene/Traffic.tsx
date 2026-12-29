@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import { CFG } from '../game/config'
 import { SIZE, type Vehicle } from '../game/types'
 import { live } from '../session'
 import { SHAPES, TALL, type Shape } from './carShapes'
@@ -120,21 +121,25 @@ export function Traffic() {
     // 金色出租车的顶灯，亮到隔着雨也看得见。
     const sign = inst(new THREE.BoxGeometry(0.62, 0.2, 0.2).translate(0, 1.56, 0.15), glow('#ffc93d', 7), 8)
     const signal = inst(new THREE.BoxGeometry(0.24, 0.16, 0.08), amber),
+      // 对手堵在前面要急刹时的刹车灯，比平时的尾灯大一圈、亮得多。
+      brake = inst(new THREE.BoxGeometry(0.42, 0.2, 0.08), glow('#ff1d10', 9), 8),
       root = new THREE.Group()
     const auras = [makeAura(), makeAura()]
     root.add(
       ...auras.map((a) => a.root),
       signal,
+      brake,
       sign,
       ...Object.values(kinds).flatMap((k) => Object.values(k)),
     )
-    return { kinds, auras, signal, sign, root, o: new THREE.Object3D(), c: new THREE.Color() }
+    return { kinds, auras, signal, brake, sign, root, o: new THREE.Object3D(), c: new THREE.Color() }
   }, [])
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
     let duel = 0
     const n = Object.fromEntries(NAMES.map((k) => [k, 0])) as Record<Shape, number>
     let sig = 0,
+      stops = 0,
       gold = 0
     const { o, c } = t
     for (const v of live.sim.vehicles) {
@@ -158,7 +163,7 @@ export function Traffic() {
         // 车头跟着横移偏过去；作势要别你时先往外一沉，被撞懵了就甩尾。
         const e = 1 - Math.exp(-dt * 9),
           side = dt > 0 ? THREE.MathUtils.clamp((v.x - a.x) / dt, -9, 9) : 0,
-          windup = !!r.move && r.move.wind > 0,
+          windup = !!r.move && r.move.wind > 0 && (r.move.kind === 'side' || r.move.kind === 'rear'),
           swing = r.stun > 0 ? Math.sin(live.sim.time * 15) * 0.2 * Math.min(1, r.stun) : 0
         a.x = v.x
         a.yaw += (-side * 0.028 + swing - a.yaw) * e
@@ -203,6 +208,17 @@ export function Traffic() {
               : list[Math.floor(v.tint * list.length) % list.length]!,
         ),
       )
+      // 要急刹了：先急闪，真刹的时候常亮。
+      const b = r?.move?.kind === 'block' && (r.move.team || r.move.wind <= CFG.rival.lamp) ? r.move : null
+      if (b && (b.wind <= 0 || Math.floor(live.sim.time * 11) % 2 === 0))
+        for (const side of [-1, 1]) {
+          if (stops >= 8) break
+          o.position.set(v.x + side * (SIZE.car.w - 0.24), 0.92, toZ(v.s) + tailOf(shape) + 0.03)
+          o.rotation.set(0, 0, 0)
+          o.scale.setScalar(1)
+          o.updateMatrix()
+          t.brake.setMatrixAt(stops++, o.matrix)
+        }
       // 对手作势要别过来，靠你那一侧的灯急闪。
       const lunge = r?.move && r.move.wind > 0 ? r.move.dir : 0,
         turning = lunge || (v.lane !== v.toLane ? Math.sign(v.toLane - v.lane) : 0)
@@ -227,6 +243,8 @@ export function Traffic() {
       }
     t.sign.count = gold
     t.sign.instanceMatrix.needsUpdate = true
+    t.brake.count = stops
+    t.brake.instanceMatrix.needsUpdate = true
     t.signal.count = sig
     t.signal.instanceMatrix.needsUpdate = true
   })

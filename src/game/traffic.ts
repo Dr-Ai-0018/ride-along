@@ -58,7 +58,8 @@ function gather(sim: Sim, r: () => number) {
 
 /** 会包夹的一对正在追你：前面少放车，他们挤得过来，你也有地方退。 */
 const paired = (sim: Sim) =>
-  sim.rules.pincer && sim.vehicles.filter((o) => o.rival && !o.fly && o.rival.state !== 'done').length > 1
+  sim.rules.team.length > 0 &&
+  sim.vehicles.filter((o) => o.rival && !o.fly && o.rival.state !== 'done').length > 1
 
 export function spawn(sim: Sim) {
   const T = CFG.traffic

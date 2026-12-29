@@ -325,7 +325,7 @@ class Sound {
       this.tone(110, 0.45, 0.17, 'sawtooth', 340)
       this.hiss(1900, 2700, 0.35, 0.22, e.side * 0.8)
     }
-    if (e.type === 'pincer')
+    if (e.type === 'pincer' || e.type === 'box')
       for (const side of [-0.8, 0.8]) {
         this.tone(110, 0.6, 0.12, 'sawtooth', 380)
         this.hiss(1900, 2700, 0.45, 0.18, side)

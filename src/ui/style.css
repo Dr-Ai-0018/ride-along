@@ -1596,6 +1596,13 @@ h2 {
   background:
     linear-gradient(90deg, #ff3b2b8c, transparent 16%), linear-gradient(270deg, #ff3b2b8c, transparent 16%);
 }
+.threat.front {
+  background: linear-gradient(180deg, #ff3b2b8c, transparent 18%);
+}
+.threat.box {
+  background:
+    linear-gradient(0deg, #ff3b2b8c, transparent 18%), linear-gradient(180deg, #ff3b2b8c, transparent 18%);
+}
 .threat.back {
   background: linear-gradient(0deg, #ff3b2b8c, transparent 18%);
 }
