@@ -489,6 +489,19 @@ h2 {
 .nitro.hot i {
   filter: brightness(1.35);
 }
+.nitro.low i {
+  animation: nitro-low 0.22s steps(2, jump-none) infinite alternate;
+}
+@keyframes nitro-low {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nitro.low i {
+    animation: none;
+  }
+}
 .nitro span {
   position: absolute;
   left: 9px;
@@ -946,6 +959,7 @@ h2 {
   color: var(--ink3);
   font-size: 13px;
 }
+.level + .gearbox,
 .vehicle + .gearbox,
 .gearbox.sky {
   margin-top: 10px;
@@ -1009,7 +1023,7 @@ h2 {
   }
 }
 @media (pointer: coarse) {
-  .gearbox:not(.sky, .vehicle, .quality) {
+  .gearbox:not(.sky, .vehicle, .quality, .level) {
     display: none;
   }
 }

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import carUrl from '../assets/car.glb?url'
+import { CFG } from '../game/config'
 import type { GameEvent } from '../game/types'
 import { live, useGame } from '../session'
 import { makeCabin } from './cabin'
@@ -263,7 +264,7 @@ export function Player() {
     }
     const s = live.sim,
       e = 1 - Math.exp(-dt * 12)
-    p.k += ((s.boosting ? 1 : 0) - p.k) * e
+    p.k += ((s.boosting ? Math.min(1, 0.35 + (0.65 * s.nitro) / CFG.nitro.low) : 0) - p.k) * e // 快没气时火变弱
     p.root.position.x = s.x
     for (const m of p.paint) m.userData.carX.value = s.x
     p.kit.update(dt)

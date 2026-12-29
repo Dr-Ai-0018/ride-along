@@ -1,4 +1,5 @@
 import { CFG, ROAD_HALF, laneX, type VehicleType } from '../src/game/config'
+import { DIFFICULTY, type Difficulty } from '../src/game/difficulty'
 import { makeOffers, seat, type Passenger } from '../src/game/passengers'
 import { makeRng } from '../src/game/rng'
 import { Sim } from '../src/game/sim'
@@ -14,12 +15,14 @@ export function playBot(
   drifts = react < 0.5,
   weather: WeatherPick = 'drizzle',
   vehicle: VehicleType = 'fuel',
+  level: Difficulty = 'normal',
 ) {
   const usage = demoUsage(),
     habits = assignHabits(usage.friends),
     r = makeRng(seed + 5),
     sim = new Sim(usage, seed)
   sim.vehicle = vehicle
+  sim.rules = DIFFICULTY[level]
   sim.weatherPick = weather
   const roster: Passenger[] = usage.friends.map((m) => ({ member: m, habit: habits.get(m.id)!, level: 1 }))
   let seated: Passenger[] = [],
@@ -89,7 +92,15 @@ export function playBot(
             ? inside
             : 0
           : Math.max(-1, Math.min(1, d * 1.6 - sim.vx * 0.06)),
-      throttle: sim.storm < 120 && !sim.nextTurn?.sharp ? 1 : 0,
+      // 要自己踩油门时一直踩着，急弯里收着踩，别掉到太慢
+      throttle:
+        sim.rules.coast === null
+          ? sim.storm < 120 && !sim.nextTurn?.sharp
+            ? 1
+            : 0
+          : !sim.nextTurn?.sharp || sim.v < CFG.speed.cruise
+            ? 1
+            : 0,
       boost,
     })
     for (const e of sim.drain()) {

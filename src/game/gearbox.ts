@@ -1,3 +1,4 @@
+import { wish } from './wish'
 import { CFG } from './config'
 import { clamp } from './rng'
 import type { Input } from './types'
@@ -64,12 +65,13 @@ export function pull(sim: Sim, dt: number, input: Input, burst: number) {
   // 踩着离合、挂空挡、打齿：发动机不带轮子，只会慢慢滑停，绝不会倒着走。
   if (!auto && (sim.clutch || sim.gear === 0 || sim.shiftLock > 0.12))
     return { target: 0, rate: foot ? stop : G.roll }
-  const ramp = sim.s < sim.rampEnd ? CFG.ramp.accel : 99
+  const ramp = sim.s < sim.rampEnd ? CFG.ramp.accel : 99,
+    drag = sim.rules.coast === null ? S.coast : CFG.pedal.drag
   if (auto) {
     // 刹停后继续按住，等一小会儿才倒车，免得急刹时误倒。
     sim.stopped = !foot ? 0 : v <= 0.01 ? sim.stopped + dt : 0
     if (foot) return sim.stopped > G.wait ? { target: -G.reverse, rate: G.back } : { target: 0, rate: stop }
-    const target = gas ? sim.gearMax(G.max.length) : S.cruise + day
+    const target = wish(sim, sim.gearMax(G.max.length), S.cruise + day)
     return {
       target,
       rate:
@@ -78,7 +80,7 @@ export function pull(sim: Sim, dt: number, input: Input, burst: number) {
           : v > target
             ? v > sim.gearMax(G.max.length)
               ? 26
-              : S.coast
+              : drag
             : Math.min(ramp, v > S.fast + day ? S.top : S.accel),
     }
   }
@@ -87,8 +89,8 @@ export function pull(sim: Sim, dt: number, input: Input, burst: number) {
     return gas ? { target: -G.reverse, rate: v > 0 ? S.brake : G.back } : { target: 0, rate: G.back }
   const top = sim.gearMax(),
     r = v / top,
-    target = gas ? top : Math.min(top, S.cruise + day)
-  if (v > target) return { target, rate: v > top ? G.over : G.drag }
+    target = Math.min(top, wish(sim, top, S.cruise + day))
+  if (v > target) return { target, rate: v > top ? G.over : sim.rules.coast === null ? G.drag : drag }
   // 高挡低转没劲，接近绿区劲最大；一挡起步总是有劲。
   return {
     target,

@@ -89,9 +89,11 @@ export const CFG = {
     boost: 15,
     lunge: 9.5,
   },
+  /** 困难档的油门：踩满和松完各要几秒，松手时油车每秒掉多少。 */
+  pedal: { down: 0.6, up: 0.4, drag: 8 },
   steer: { speed: 13.5, accel: 78, full: 12 },
   car: { halfW: 0.95, halfL: 2.15, armor: 3, invulnerable: 1.6, hitSpeed: 20 },
-  nitro: { max: 100, start: 45, drain: 36, regen: 1.6, min: 12, near: 9, can: 42, afterglow: 0.35 },
+  nitro: { max: 100, low: 25, start: 45, drain: 36, regen: 1.6, min: 12, near: 9, can: 42, afterglow: 0.35 },
   combo: { window: 3.6, graze: 1.15, scoreStep: 0.12, full: 40, slowStep: 0.04, max: 999 },
   /** 连击分档：到档给一口氮气；奖金先挂着，断连才入账，撞车就没了。heat 是劲头，奖金、镜头和光都按它来，越往后涨得越少。 */
   tiers: [

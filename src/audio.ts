@@ -354,6 +354,10 @@ class Sound {
       this.hiss(500, 80, 0.6, 1)
       this.tone(90, 0.5, 0.5, 'sawtooth', 28)
     }
+    if (e.type === 'empty') {
+      this.hiss(2600, 260, 0.55, 0.34)
+      this.tone(210, 0.35, 0.09, 'triangle', 70)
+    }
     if (e.type === 'boost') {
       this.hiss(300, 3200, 0.7, 0.45)
       this.tone(80, 0.6, 0.2, 'sawtooth', 320)

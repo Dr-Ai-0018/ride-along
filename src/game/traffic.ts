@@ -61,7 +61,10 @@ export function spawn(sim: Sim) {
   while (sim.spawnAt < sim.s + T.ahead && sim.spawnAt < sim.dayStart + sim.dayLength - 60) {
     const p = clamp((sim.spawnAt - sim.dayStart) / sim.dayLength, 0, 0.999),
       busy = sim.traffic[Math.floor(p * 24)] ?? 0
-    const perKm = (T.base + (T.peak - T.base) * busy + sim.day * T.perDay) * STRETCH[sim.stretch].dense,
+    const perKm =
+        (T.base + (T.peak - T.base) * busy + sim.day * T.perDay) *
+        STRETCH[sim.stretch].dense *
+        sim.rules.traffic,
       r = sim.rng
     if (!sim.flock) {
       const open = gather(sim, r)
@@ -77,9 +80,9 @@ export function spawn(sim: Sim) {
           ? 'truck'
           : f?.type === 'dash'
             ? 'car'
-            : k < 0.17
+            : k < sim.rules.truck
               ? 'truck'
-              : k < 0.36
+              : k < sim.rules.truck + 0.19
                 ? 'van'
                 : 'car'
     const recent = sim.vehicles.filter(

@@ -199,7 +199,9 @@ export function RunHud({ roster }: { roster: Member[] }) {
             <i key={i} className={i < hud.armor ? 'ok' : ''} />
           ))}
         </div>
-        <div className={`nitro ${hud.boosting ? 'hot' : hud.nitro >= CFG.nitro.min ? 'ready' : ''}`}>
+        <div
+          className={`nitro ${hud.boosting ? (hud.nitro < CFG.nitro.low ? 'hot low' : 'hot') : hud.nitro >= CFG.nitro.min ? 'ready' : ''}`}
+        >
           <i
             style={{
               transform: `scaleX(${hud.nitro / CFG.nitro.max})`,

@@ -1,4 +1,5 @@
 import { CFG, type Gearbox, type VehicleType } from './config'
+import { levelOf, type Difficulty } from './difficulty'
 import type { WeatherPick } from './weather'
 
 export type Road = 'free' | 'daily'
@@ -11,6 +12,8 @@ export interface RunRecord {
   dayKey: string
   vehicle: VehicleType
   gearbox: Gearbox
+  /** 难度；分难度之前的老记录没有，算普通。 */
+  level?: Difficulty
   weather: WeatherPick
   reason: 'exit' | 'clear' | 'crash' | 'storm'
   score: number
@@ -90,7 +93,7 @@ export const METRICS = {
 }
 export type Metric = keyof typeof METRICS
 export const metrics = Object.keys(METRICS) as Metric[]
-export type Filters = Partial<Pick<RunRecord, 'road' | 'vehicle' | 'dayKey'>>
+export type Filters = Partial<Pick<RunRecord, 'road' | 'vehicle' | 'dayKey' | 'level'>>
 
 // 同值按结算时间先后展示，名次并列且跳号（1、1、3），上限按条数。
 export function board(runs: readonly RunRecord[], key: Metric, filter: Filters = {}, limit = 10) {
@@ -100,6 +103,7 @@ export function board(runs: readonly RunRecord[], key: Metric, filter: Filters =
     .filter(
       (r) =>
         (!filter.vehicle || filter.vehicle === r.vehicle) &&
+        (!filter.level || filter.level === levelOf(r)) &&
         (!filter.road || filter.road === r.road) &&
         (!filter.dayKey || filter.dayKey === r.dayKey),
     )
@@ -112,6 +116,9 @@ export function board(runs: readonly RunRecord[], key: Metric, filter: Filters =
 }
 
 export function placement(run: RunRecord, runs: readonly RunRecord[], previous: number, far: number) {
+  // 只和同一难度的比
+  const level = levelOf(run)
+  runs = runs.filter((r) => levelOf(r) === level)
   const rank = board([...runs, run], 'score', {}, runs.length + 1).find((row) => row.run === run)!.rank
   const record = run.score > previous
   const improvements = metrics
@@ -158,7 +165,7 @@ export function totals(runs: readonly RunRecord[], legacy: Partial<Legacy> = {})
     sum.beaten += r.beaten
     sum.escapes += r.escapes
     sum.sunrises += Number(r.sunrise)
-    sum.best = Math.max(sum.best, r.score)
+    if (levelOf(r) === 'normal') sum.best = Math.max(sum.best, r.score) // 旧的最高分属于普通，别的难度另算
     sum.far = Math.max(sum.far, r.stretches)
     if (r.at >= latest) {
       latest = r.at
@@ -174,6 +181,10 @@ export function totals(runs: readonly RunRecord[], legacy: Partial<Legacy> = {})
     electric: averages(runs.filter((r) => r.vehicle === 'electric')),
   }
 }
+
+/** 某一难度的最高分；普通要算上没有明细的老成绩。 */
+export const bestAt = (level: Difficulty, runs: readonly RunRecord[], normal: number) =>
+  level === 'normal' ? normal : Math.max(0, ...runs.filter((r) => levelOf(r) === level).map((r) => r.score))
 
 export const trend = (runs: readonly RunRecord[], n: number) =>
   [...runs]

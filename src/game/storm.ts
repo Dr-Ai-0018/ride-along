@@ -12,14 +12,14 @@ export const sandNear = (sim: Sim) => clamp(1 - sim.storm / CFG.storm.near, 0, 1
 export function chase(sim: Sim, dt: number) {
   const C = CFG.storm,
     slow = sim.isNight && sim.level('night') === 3 ? 0.88 : 1
-  const gain = (sim.v - (C.speed + sim.pace * C.perDay) * slow) * dt
+  const gain = (sim.v - (C.speed + sim.rules.storm + sim.pace * C.perDay) * slow) * dt
   if (gain < 0 && sim.s < sim.calmUntil) return
   sim.storm = clamp(sim.storm + gain, -C.deep, C.max)
   if (sim.storm <= 0) {
     if (!sim.swallowed) {
       sim.swallowed = true
       // 每段路给一口救命的氮气，够冲一次。
-      if (!sim.rescued) sim.nitro = Math.max(sim.nitro, C.rescue)
+      if (!sim.rescued) sim.nitro = Math.max(sim.nitro, sim.rules.rescue)
       sim.rescued = true
       sim.events.push({ type: 'swallow' })
     }

@@ -1,4 +1,5 @@
 import { useRecords } from './records'
+import { DIFFICULTY, isDifficulty, levelOf, type Difficulty } from './game/difficulty'
 import {
   placement,
   completed,
@@ -8,6 +9,7 @@ import {
   type Career,
   type Road,
   type RunRecord,
+  bestAt,
 } from './game/stats'
 export type { Career } from './game/stats'
 import { create } from 'zustand'
@@ -49,6 +51,7 @@ export interface Result {
   best: number
   record: boolean
   /** 这把最值钱的一下。 */ top: { text: string; points: number } | null
+  level: Difficulty
   /** 停在哪。 */ where: string
   /** 比上一把多多少；第一把没有。 */ ahead: number | null
   beaten: number
@@ -107,6 +110,7 @@ interface State {
   ready: boolean
   muted: boolean
   vehicle: VehicleType
+  /** 选的难度；今日之路固定普通，正在开的这把看 playing。 */ level: Difficulty
   gearbox: Gearbox
   view: View
   day: number
@@ -246,6 +250,11 @@ function todayRoad() {
   return s
 }
 const savedGearbox = load<string>('nc:gearbox', 'auto')
+/** 第一次来的从简单开始，开过的还是原来的手感。 */
+const firstLevel = (): Difficulty => {
+  const kept = load<unknown>('nc:level', null)
+  return isDifficulty(kept) ? kept : useRecords.getState().career.runs ? 'normal' : 'easy'
+}
 export const useGame = create<State>(() => ({
   road: 'free',
   real: false,
@@ -253,6 +262,7 @@ export const useGame = create<State>(() => ({
   paused: false,
   ready: false,
   muted: load('nc:muted', false),
+  level: firstLevel(),
   vehicle: load<string>('nc:vehicle', 'fuel') === 'electric' ? 'electric' : 'fuel',
   gearbox: savedGearbox === 'manual' || savedGearbox === 'semi' ? savedGearbox : 'auto',
   weather: load<WeatherPick>('nc:weather', 'auto'),
@@ -346,6 +356,17 @@ export const DAY_NAME = (d: number) => {
   return '周' + '日一二三四五六'[t.getDay()]
 }
 
+type Hit = Extract<GameEvent, { type: 'hit' }>
+const HIT_WHY = (e: Hit) =>
+  e.why === 'truck'
+    ? e.kept
+      ? '撞上货车，连击保住了'
+      : e.boosting
+        ? '撞上货车，氮气撞不开它'
+        : '撞上货车了'
+    : e.why === 'spent'
+      ? '氮气刚用完，撞上了'
+      : '撞上了'
 function popup(p: Omit<Popup, 'id'>) {
   const id = ++popupId
   set({ popups: [...get().popups.slice(-5), { ...p, id }] })
@@ -360,6 +381,7 @@ export function startRun(road: Road = 'free') {
   live.sim = daily ? todayRoad() : newRoad(notes)
   if (daily) live.sim.startDay(0)
   else fit(live.sim)
+  live.sim.rules = DIFFICULTY[playing()]
   live.flame = '#6fd3ff'
   live.delivery = null
   live.seated = []
@@ -411,6 +433,7 @@ function enterDay(o: Offer | null) {
   // 选人背景也在跑模拟，今日之路从干净的起点发车。
   const daily = get().road === 'daily'
   if (daily && phase === 'pick') live.sim = todayRoad()
+  live.sim.rules = DIFFICULTY[playing()]
   live.sim.setPassengers(next)
   if (phase === 'pick') {
     live.sim.fresh()
@@ -428,7 +451,7 @@ function finish(reason: Result['reason']) {
     raw = Math.round(s.score),
     kept = takeHome(raw, reason),
     days = completed(s.day, reason)
-  const { road, career: c, best: previous } = get()
+  const { road, career: c } = get()
   const run: RunRecord = {
     v: 1,
     id: globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + dice(),
@@ -438,6 +461,7 @@ function finish(reason: Result['reason']) {
     dayKey: runDay,
     vehicle: s.vehicle,
     gearbox: s.gearbox,
+    level: playing(),
     weather: s.weatherPick,
     reason,
     score: kept,
@@ -459,10 +483,15 @@ function finish(reason: Result['reason']) {
     passengers: get().seated.map((p) => p.member.id),
     best: log.top,
   }
-  const { runs, add, medals: before } = useRecords.getState()
+  const { runs, add, medals: before, best: normalBest } = useRecords.getState(),
+    // 和上一把比，也只比同一难度的
+    same = runs.find((r) => levelOf(r) === playing()),
+    last = same?.score ?? (runs.length ? null : c.last),
+    previous = bestAt(playing(), runs, normalBest)
   const { rank, record, improvements } = placement(run, runs, previous, c.far)
   add(run)
-  const { best, saved, medals: after } = useRecords.getState()
+  const { saved, medals: after } = useRecords.getState(),
+    best = Math.max(previous, kept)
   if (reason === 'crash' || reason === 'storm')
     save('nc:wreck', {
       day: s.day,
@@ -492,7 +521,8 @@ function finish(reason: Result['reason']) {
       top: log.top,
       sawSunrise: s.sawSunrise,
       where: `第 ${s.day + 1} 段 ${clockText(s.clock)} 的${THEMES[s.themeHere].name}`,
-      ahead: c.last === null ? null : kept - c.last,
+      level: run.level!,
+      ahead: last === null ? null : kept - last,
       beaten: s.beaten,
     },
   })
@@ -529,6 +559,12 @@ export const toMenu = () => {
   live.preview = null
   set({ road: 'free', phase: 'menu', hud: HUD0, paused: false, result: null, offers: [], choice: null })
   if (waiting) adopt(waiting)
+}
+/** 这一把按哪档算。 */
+export const playing = (): Difficulty => (get().road === 'daily' ? 'normal' : get().level)
+export const setLevel = (level: Difficulty) => {
+  save('nc:level', level)
+  set({ level })
 }
 export const setVehicle = (vehicle: VehicleType) => {
   save('nc:vehicle', vehicle)
@@ -806,10 +842,16 @@ function react(e: GameEvent) {
     case 'hit':
       log.hits++
       log.dirty = true
-      popup({ text: '撞上了', tone: 'bad', side: 0 })
+      if (e.why !== 'rival') popup({ text: HIT_WHY(e), tone: 'bad', side: 0 }) // 输给对手的，对撞那条已经说了
       freeze(0.14, 0.2)
       live.shake = 1
       live.flash = 1
+      break
+    case 'empty':
+      popup({ text: '氮气用完了', tone: 'bad', side: 0 })
+      break
+    case 'dry':
+      popup({ text: '氮气不够，先攒一点', tone: 'near', side: 0 })
       break
     case 'saved':
       popup({ text: '细水长流：连击保住了', tone: 'friend', side: 0 })

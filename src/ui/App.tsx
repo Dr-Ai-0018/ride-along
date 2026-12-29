@@ -1,3 +1,4 @@
+import { DIFFICULTY } from '../game/difficulty'
 import { Component, useCallback, useState, type ReactNode } from 'react'
 import { sound } from '../audio'
 import { HABITS, activeCombos, type Offer } from '../game/passengers'
@@ -144,7 +145,7 @@ function Over({ say }: { say: () => void }) {
           ` 比上一把${r.ahead > 0 ? '多' : '少'} ${num(Math.abs(r.ahead))}。`}
       </p>
       <button className="record-rank" onClick={() => showRecords(true)}>
-        结算时本机第 {r.rank} 名
+        {DIFFICULTY[r.level].name}难度，结算时本机第 {r.rank} 名
         {r.improvements.length > 0 &&
           ` · 新纪录　${r.improvements.slice(0, 3).join('、')}${r.improvements.length > 3 ? ` 等 ${r.improvements.length} 项` : ''}`}
         {!r.saved && ' · 仅本次有效'}

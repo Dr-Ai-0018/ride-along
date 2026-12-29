@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { board, dayKey, METRICS, metrics, totals, type Metric, type Filters } from '../game/stats'
+import { DIFFICULTY, difficulties, type Difficulty } from '../game/difficulty'
+import { useGame } from '../session'
 import { useRecords } from '../records'
 import { Medals } from './Medals'
 import './records.css'
@@ -107,8 +109,10 @@ export function Records({ onClose, medals = false }: { onClose: () => void; meda
   const [key, select] = useState<Metric>('score')
   const [daily, setDaily] = useState(false)
   const [vehicle, setVehicle] = useState<Filters['vehicle']>()
+  const [picked, setLevel] = useState<Difficulty>(useGame.getState().level)
+  const level = daily ? 'normal' : picked // 今日之路固定普通
   const today = dayKey(new Date())
-  const rows = board(runs, key, { vehicle, ...(daily ? { road: 'daily', dayKey: today } : {}) })
+  const rows = board(runs, key, { level, vehicle, ...(daily ? { road: 'daily', dayKey: today } : {}) })
   const m = METRICS[key]
   useLayoutEffect(() => {
     const node = dialog.current!
@@ -153,6 +157,18 @@ export function Records({ onClose, medals = false }: { onClose: () => void; meda
                 今日之路 · {today.slice(5)}
               </button>
             </div>
+            <div role="group" aria-label="难度">
+              {difficulties.map((d) => (
+                <button
+                  key={d}
+                  aria-pressed={d === level}
+                  disabled={daily && d !== 'normal'}
+                  onClick={() => setLevel(d)}
+                >
+                  {DIFFICULTY[d].name}
+                </button>
+              ))}
+            </div>
             <div role="group" aria-label="车辆">
               <button aria-pressed={!vehicle} onClick={() => setVehicle(undefined)}>
                 全部车型
@@ -173,7 +189,9 @@ export function Records({ onClose, medals = false }: { onClose: () => void; meda
           </nav>
           <section>
             <article>
-              <h3>本机前十　·　{m.name}</h3>
+              <h3>
+                本机前十　·　{DIFFICULTY[level].name}　·　{m.name}
+              </h3>
               <table>
                 <thead>
                   <tr>
@@ -209,7 +227,7 @@ export function Records({ onClose, medals = false }: { onClose: () => void; meda
             <p>
               只记结算的把数。中途回首页或关闭页面不进榜。用模拟时间计时，慢动作按放慢后的时间算，暂停和选人不计时。今日之路按出发时的本地日期归档。
             </p>
-            <p>最多保留 300 把，先保各指标总榜前十，再留最近成绩。分榜从这 300 把里筛选。</p>
+            <p>最多保留 300 把，先保各指标总榜前十、每档难度前五，再留最近成绩。分榜从这 300 把里筛选。</p>
             <dl>
               {metrics.map((k) => (
                 <div key={k}>

@@ -2,7 +2,10 @@ import { useEffect, type ReactNode } from 'react'
 import { REST, setVehicle, showWall, startRun, useGame } from '../session'
 import { sourceUrl } from '../bridge/link'
 import { sound } from '../audio'
-import { GearboxPick, SkyPick, VehiclePick } from './KeyPanel'
+import { DIFFICULTY } from '../game/difficulty'
+import { bestAt } from '../game/stats'
+import { useRecords } from '../records'
+import { GearboxPick, LevelPick, SkyPick, VehiclePick } from './KeyPanel'
 import { QualityPick } from './Say'
 import { keyName, useKeys } from './keys'
 import './home.css'
@@ -12,7 +15,8 @@ export type Panel = 'keys' | 'tune' | 'records' | 'medals' | 'say' | null
 
 /** 首页只留一件事：上车。其余的都收进下面一行。 */
 export function Home({ open }: { open: (p: Panel) => void }) {
-  const { best, ready, vehicle, career, real } = useGame(),
+  const { best: normalBest, ready, vehicle, career, real, level } = useGame(),
+    best = useRecords((s) => bestAt(level, s.runs, normalBest)),
     keys = useKeys((s) => s.keys),
     today = new Date(),
     source = sourceUrl(),
@@ -31,7 +35,7 @@ export function Home({ open }: { open: (p: Panel) => void }) {
         <button className="daily" disabled={!ready} onClick={() => go('daily')}>
           <b>今日之路</b>
           <span>
-            {today.getMonth() + 1} 月 {today.getDate()} 日，所有人的路线一样
+            {today.getMonth() + 1} 月 {today.getDate()} 日，普通难度，所有人的路线一样
           </span>
         </button>
       </div>
@@ -48,13 +52,16 @@ export function Home({ open }: { open: (p: Panel) => void }) {
         </p>
       ) : (
         <p className="first">
-          最好成绩 <b className="n">{num(best)}</b>　开过 <b className="n">{num(career.km)}</b> 公里　看过{' '}
-          <b className="n">{career.sunrises}</b> 次日出
+          {DIFFICULTY[level].name}最好成绩 <b className="n">{num(best)}</b>　开过{' '}
+          <b className="n">{num(career.km)}</b> 公里　看过 <b className="n">{career.sunrises}</b> 次日出
         </p>
       )}
       <nav>
         <button onClick={() => setVehicle(vehicle === 'fuel' ? 'electric' : 'fuel')}>
           {vehicle === 'fuel' ? '油车' : '电车'} <i>换一辆</i>
+        </button>
+        <button onClick={() => open('tune')}>
+          难度 <i>{DIFFICULTY[level].name}</i>
         </button>
         <button onClick={() => open('tune')}>调车</button>
         <button onClick={() => open('records')}>里程册</button>
@@ -81,7 +88,7 @@ const Rule = ({ k, children }: { k: string; children: ReactNode }) => (
   </>
 )
 export function Tune({ onClose, openKeys }: { onClose: () => void; openKeys: () => void }) {
-  const { gearbox, vehicle } = useGame(),
+  const { gearbox, vehicle, level } = useGame(),
     keys = useKeys((s) => s.keys)
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -96,6 +103,7 @@ export function Tune({ onClose, openKeys }: { onClose: () => void; openKeys: () 
   return (
     <main className="sheet tune">
       <h1>调车</h1>
+      <LevelPick />
       <VehiclePick />
       <GearboxPick />
       <SkyPick />
@@ -105,7 +113,11 @@ export function Tune({ onClose, openKeys }: { onClose: () => void; openKeys: () 
         {REST ? (
           <Rule k="刹车">松开会自动加速，太慢会被沙暴追上</Rule>
         ) : (
-          <Rule k="↑ ↓">油门、刹车，太慢会被沙暴追上</Rule>
+          <Rule k="↑ ↓">
+            {DIFFICULTY[level].coast === null
+              ? '油门、刹车，太慢会被沙暴追上'
+              : '油门要一直踩，按得越久越深，松手掉速'}
+          </Rule>
         )}
         <Rule k={REST ? '漂移' : keyName(keys.drift)}>进弯打方向时按住漂移，出弯会加速</Rule>
         <Rule k={REST ? '冲刺' : keyName(keys.boost)}>按住喷氮气，能撞飞小车；金色出租车最值钱</Rule>

@@ -29,6 +29,8 @@ export function drive(sim: Sim, dt: number, input: Input) {
     sim.boostFor = 0
     sim.events.push({ type: 'boost' })
   }
+  if (boost && !sim.asked && !sim.boosting) sim.events.push({ type: 'dry' })
+  sim.asked = boost
   if (sim.boosting) {
     sim.boostFor += dt
     // 真喷出去才算，点一下松开刷不了。
@@ -47,15 +49,18 @@ export function drive(sim: Sim, dt: number, input: Input) {
       sim.boosting = false
       if (sim.nitro <= 0) {
         sim.nitro = 0
+        sim.spentAt = sim.time
         sim.events.push({ type: 'empty' })
       }
     }
   } else
     sim.nitro = Math.min(C.nitro.max, sim.nitro + C.nitro.regen * (sim.level('steady') >= 2 ? 2 : 1) * dt)
   if (wasBoosting && !sim.boosting && sim.boostFor > 0.4)
-    sim.invulnerable = Math.max(sim.invulnerable, heavy === 3 ? 1.2 : C.nitro.afterglow)
+    sim.invulnerable = Math.max(sim.invulnerable, heavy === 3 ? 1.2 : sim.rules.afterglow)
   sim.clutch = !electric && sim.gearbox === 'manual' && !!input.clutch
   sim.gas = input.throttle
+  const { down, up } = C.pedal
+  sim.pedal = clamp(sim.pedal + (sim.gas > 0 ? dt / down : -dt / up), 0, 1)
   sim.shiftLock = Math.max(0, sim.shiftLock - dt)
   if (electric) motor(sim, dt, burst)
   else {

@@ -237,6 +237,10 @@ function press(sim: Sim, o: Vehicle, long: number, wide: number) {
 }
 
 function hit(sim: Sim, o: Vehicle, soft = false) {
+  const { boosting } = sim,
+    truck = o.kind === 'truck',
+    why = soft ? 'rival' : truck ? 'truck' : sim.time - sim.spentAt < 1.5 ? 'spent' : 'plain',
+    kept = truck && boosting && sim.rules.keep
   sim.armor--
   sim.invulnerable = CFG.car.invulnerable
   sim.boosting = false
@@ -246,7 +250,9 @@ function hit(sim: Sim, o: Vehicle, soft = false) {
   if (soft) sim.boosting = false
   else if (rear) o.v = Math.max(0, o.v - 14)
   else if (o.kind !== 'truck') o.v += 14 // 顶出去一截；前面有车时跟车那段会拦住它
-  if (sim.saves > 0 && sim.combo > 0) {
+  if (kept) {
+    // 简单档：喷着氮气撞货车，连击和奖金都留着
+  } else if (sim.saves > 0 && sim.combo > 0) {
     sim.saves--
     sim.events.push({ type: 'saved' })
   } else {
@@ -254,6 +260,6 @@ function hit(sim: Sim, o: Vehicle, soft = false) {
     sim.combo = 0
     sim.pot = 0
   }
-  sim.events.push({ type: 'hit', armor: sim.armor })
+  sim.events.push({ type: 'hit', armor: sim.armor, why, boosting, kept: kept && sim.combo > 0 })
   if (sim.armor <= 0) die(sim, 'crash')
 }

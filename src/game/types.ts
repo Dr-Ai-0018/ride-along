@@ -117,12 +117,21 @@ export type GameEvent =
   | { type: 'quest'; from: Member; points: number }
   | { type: 'near'; points: number; side: number; close: boolean; gold: boolean }
   | { type: 'smash'; points: number; x: number; s: number; kind: Kind; gold: boolean }
-  | { type: 'hit'; armor: number }
+  /** why：撞了货车、氮气刚用完、输给对手、普通撞车；kept 是连击保住了。 */
+  | {
+      type: 'hit'
+      armor: number
+      why: 'truck' | 'spent' | 'rival' | 'plain'
+      boosting: boolean
+      kept: boolean
+    }
   | { type: 'saved' }
   | { type: 'can'; from: Member; live: boolean }
   | { type: 'delivery'; from: Member; live: boolean }
   | { type: 'boost' }
   | { type: 'empty' }
+  /** 氮气不够，按了喷不出来。 */
+  | { type: 'dry' }
   | { type: 'repair'; why?: 'ko' }
   | { type: 'wreck'; name: string; words: string; points: number }
   | { type: 'sunrise'; points: number }

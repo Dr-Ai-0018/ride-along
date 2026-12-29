@@ -1,7 +1,26 @@
+import { DIFFICULTY, difficulties } from '../game/difficulty'
 import { useEffect, useState } from 'react'
 import { WEATHER, WEATHERS, weatherName } from '../game/weather'
-import { GEARBOX, REST, setVehicle, setGearbox, setWeather, useGame } from '../session'
+import { GEARBOX, REST, setLevel, setVehicle, setGearbox, setWeather, useGame } from '../session'
 import { ACTIONS, keyName, rebind, resetKeys, useKeys } from './keys'
+
+export function LevelPick() {
+  const level = useGame((s) => s.level)
+  return (
+    <div className="gearbox level" role="group" aria-label="难度">
+      {difficulties.map((d) => (
+        <button key={d} aria-pressed={level === d} onClick={() => setLevel(d)}>
+          {DIFFICULTY[d].name}
+        </button>
+      ))}
+      <span>
+        {REST && DIFFICULTY[level].coast !== null
+          ? '车更多，沙暴更快；触屏上油门自动'
+          : DIFFICULTY[level].how}
+      </span>
+    </div>
+  )
+}
 
 export function VehiclePick() {
   const vehicle = useGame((s) => s.vehicle)

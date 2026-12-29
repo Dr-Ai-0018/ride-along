@@ -1,4 +1,5 @@
 import { CFG } from './config'
+import { wish } from './wish'
 import { slideDrag } from './drift'
 import { clamp } from './rng'
 import type { Sim } from './sim'
@@ -14,7 +15,7 @@ function traction(sim: Sim, dt: number, burst: number, max: number, day: number)
     return sim.stopped > G.wait
       ? { target: -G.reverse, rate: G.back }
       : { target: 0, rate: S.brake * sim.brake }
-  const target = sim.gas ? max : S.cruise + day
+  const target = wish(sim, max, S.cruise + day)
   if (sim.v > target) return { target, rate: sim.v > max ? 26 : E.coast }
   // 低速扭矩足，过了巡航速度逐渐收力。
   const taper = clamp((sim.v - S.cruise - day) / (S.fast - S.cruise), 0, 1)

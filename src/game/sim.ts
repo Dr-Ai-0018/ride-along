@@ -1,3 +1,4 @@
+import { DIFFICULTY, type Rules } from './difficulty'
 import { clockAt, goldenMultiplier, isNight, SUNRISE } from './daylight'
 import { dayTraffic, type Habit, type Member, type Usage } from './usage'
 import type { Can, GameEvent, Input, Vehicle, Wreck, WreckNote } from './types'
@@ -98,6 +99,10 @@ export class Sim {
   handbrake = false
   /** 漂移方向，0 是没在漂。 */ drift = 0
   gas = 0
+  /** 油门踩下去多深，只有要自己踩油门的难度用。 */ pedal = 0
+  /** 这一局的难度。 */ rules: Rules = DIFFICULTY.normal
+  /** 氮气上次烧完的时刻、上一步按没按氮气。 */ spentAt = -9
+  asked = false
   stopped = 0
   far = 0
   calmUntil = -1e9
@@ -177,7 +182,7 @@ export class Sim {
   setPassengers(p: Passenger[]) {
     this.seated = p
     this.combos = new Set(activeCombos(p).map((c) => c.title))
-    const max = CFG.car.armor + Math.max(0, this.level('heavy') - 1)
+    const max = this.rules.armor + Math.max(0, this.level('heavy') - 1)
     this.armor += max - this.armorMax
     this.armorMax = max
   }
@@ -196,6 +201,8 @@ export class Sim {
     this.score = this.pot = this.near = this.smashed = this.beaten = this.time = 0
     this.combo = this.bestCombo = this.engulf = this.lastRepair = this.meteorAt = this.tapAt = 0
     this.lastNear = { side: 0, at: -9 }
+    this.spentAt = -9
+    this.pedal = 0
     this.nitro = CFG.nitro.start
     this.armor = this.armorMax
     this.storm = CFG.storm.start

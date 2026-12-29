@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { CFG } from './game/config'
+import { difficulties, isDifficulty } from './game/difficulty'
 import { SEATS } from './game/passengers'
 import { board, metrics, totals, type Legacy, type RunRecord } from './game/stats'
 import { featIds, tally, type Medals } from './game/feats'
@@ -28,6 +29,7 @@ export function validRun(r: unknown): r is RunRecord {
     (r.road === 'daily' || r.road === 'free') &&
     (r.vehicle === 'fuel' || r.vehicle === 'electric') &&
     (r.gearbox === 'auto' || r.gearbox === 'manual' || r.gearbox === 'semi') &&
+    (r.level === undefined || isDifficulty(r.level)) &&
     typeof r.weather === 'string' &&
     (r.weather === 'auto' || Object.hasOwn(WEATHER, r.weather)) &&
     (r.reason === 'exit' || r.reason === 'clear' || r.reason === 'storm' || r.reason === 'crash') &&
@@ -71,7 +73,12 @@ export function trimRuns(input: readonly RunRecord[]) {
     })
     .sort((a, b) => b.at - a.at)
   if (sorted.length <= 300) return sorted
-  const keep = new Set(metrics.flatMap((key) => board(sorted, key).map((row) => row.run)))
+  const keep = new Set(
+    difficulties.flatMap((level) =>
+      metrics.flatMap((key) => board(sorted, key, { level }, 5).map((row) => row.run)),
+    ),
+  )
+  for (const key of metrics) for (const { run } of board(sorted, key)) keep.add(run)
   for (const r of sorted) {
     if (keep.size === 300) break
     keep.add(r)

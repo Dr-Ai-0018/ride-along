@@ -12,6 +12,7 @@ import {
   type RunRecord,
 } from '../src/game/stats'
 import { validRun, trimRuns } from '../src/records'
+import { bestAt, board as rank, placement as place, totals as sumUp } from '../src/game/stats'
 
 function run(at: number, fields: Partial<RunRecord> = {}): RunRecord {
   return {
@@ -255,4 +256,23 @@ it('暂停和滑行不累计，慢动作按模拟时间，结算一次', async (
   expect(record.km).toBeLessThan(0.001)
   expect(record.topSpeed).toBeGreaterThan(100)
   expect(useGame.getState().result?.rank).toBe(1)
+})
+
+it('难度分开排：老成绩算普通，简单的高分不顶掉普通的最好成绩', () => {
+  const old = run(1, { score: 500 }),
+    easy = run(2, { score: 9000, level: 'easy' }),
+    hard = run(3, { score: 300, level: 'hard' }),
+    all = [old, easy, hard]
+  expect(all.every(validRun)).toBe(true)
+  expect(validRun({ ...old, level: 'hell' })).toBe(false)
+  expect(rank(all, 'score', { level: 'normal' }).map((r) => r.run.id)).toEqual(['1'])
+  const best = sumUp(all).best
+  expect(best).toBe(500)
+  expect(bestAt('easy', all, best)).toBe(9000)
+  expect(place(run(4, { score: 400, level: 'hard' }), all, bestAt('hard', all, best), 0)).toMatchObject({
+    rank: 1,
+    record: true,
+  })
+  const many = Array.from({ length: 400 }, (_, i) => run(1000 + i, { score: 10000 + i, level: 'easy' }))
+  expect(trimRuns([hard, old, ...many]).map((r) => r.id)).toEqual(expect.arrayContaining(['1', '3']))
 })
