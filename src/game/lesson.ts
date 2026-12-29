@@ -39,6 +39,7 @@ export class Lesson {
   private from = 0
   private car: Vehicle | null = null
   private miss = ''
+  /** 眼前这辆挨过撞了。 */ private bumped = false
   private slid = 0
   readonly steps: Step[]
 
@@ -172,6 +173,7 @@ export class Lesson {
       fly: null,
     }
     this.tries++
+    this.bumped = false
     s.vehicles.push(this.car)
   }
   private get lane() {
@@ -191,7 +193,8 @@ export class Lesson {
       if ((this.cheer -= dt) <= 0) this.next()
       return
     }
-    const passed = this.car && !this.car.fly && this.car.s < s.s - 8
+    const flown = !!this.car?.fly,
+      passed = !!this.car && !flown && this.car.s < s.s - 8
     switch (this.step) {
       case 'gas':
         if (s.v > CFG.speed.fast) this.pass()
@@ -207,22 +210,23 @@ export class Lesson {
         break
       case 'near':
         if (has('near')) this.pass()
-        else if (!this.car || passed) {
+        else if (!this.car || flown || passed) {
           // 放在你旁边那条道，两边都有路就放右边。
-          if (this.car) this.miss = '离得远了点，再靠近一些，车身差不多挨着'
+          if (flown || this.bumped) this.miss = '撞上了。教程里撞不坏，再来一辆'
+          else if (this.car) this.miss = '离得远了点，再靠近一些，车身差不多挨着'
           this.put('car', this.lane < CFG.lanes - 1 ? this.lane + 1 : this.lane - 1, 130, 16)
-        } else if (has('hit')) this.miss = '撞上了。教程里撞不坏，再来一辆'
+        } else if (has('hit')) this.bumped = true
         break
       case 'boost':
         s.nitro = CFG.nitro.max
         if (has('smash') && ++this.hits >= 3) this.pass()
-        else if (!this.car || this.car.fly || passed) this.put('car', this.lane, this.hits ? 60 : 130, 16)
+        else if (!this.car || flown || passed) this.put('car', this.lane, this.hits ? 60 : 130, 16)
         break
       case 'truck':
-        if (has('hit')) this.miss = '撞上了。教程里撞不坏，绕过去再来一辆'
+        if (has('hit')) this.miss = '撞上了，教程里撞不坏。往旁边打，绕开它'
         // 撞过就再来一辆，第二辆不管怎么过去都算。
         if (passed && (!this.miss || this.tries > 1)) this.pass()
-        else if (!this.car || passed) this.put('truck', this.lane, 140, 16)
+        else if (!this.car || flown || passed) this.put('truck', this.lane, 140, 16)
         break
       case 'drift': {
         const t = s.turns.at(-1)

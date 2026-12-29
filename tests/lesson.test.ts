@@ -82,3 +82,31 @@ it('乱开也撞不坏，不会到收费站', () => {
     expect(r.s.progress).toBeLessThan(0.4)
   }
 })
+it('靠车时撞飞几辆都会再来一辆，接着能上完', () => {
+  for (const boost of [false, true]) {
+    const rammed = new Set<number>()
+    const r = take((l, s) => {
+      const car = s.vehicles.find((o) => !o.fly && o.s > s.s - 6)
+      if (l.step !== 'near' || !car || (rammed.size > 2 && !rammed.has(car.id))) return follow(l, s)
+      rammed.add(car.id)
+      const off = car.x - s.x
+      return { steer: Math.abs(off) < 0.1 ? 0 : Math.sign(off) * 0.6, boost }
+    })
+    expect(rammed.size).toBe(3)
+    expect(r.said.has('撞上了。教程里撞不坏，再来一辆')).toBe(true)
+    expect(r.l.done, `停在 ${r.l.step}：${r.l.text}`).toBe(true)
+  }
+})
+it('一头撞上货车，绕开以后再来一辆，接着能上完', () => {
+  const trucks = new Set<number>()
+  let since = 0
+  const r = take((l, s) => {
+    if (l.step !== 'truck') return follow(l, s)
+    for (const o of s.vehicles) if (o.kind === 'truck') trucks.add(o.id)
+    if (l.text.startsWith('撞上了')) since++
+    return since < 90 ? { steer: 0.01 } : follow(l, s)
+  })
+  expect(r.hits).toBeGreaterThan(0)
+  expect(trucks.size).toBe(2)
+  expect(r.l.done, `停在 ${r.l.step}：${r.l.text}`).toBe(true)
+})
