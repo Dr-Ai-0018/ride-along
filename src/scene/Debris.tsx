@@ -93,6 +93,11 @@ export function Debris() {
         burst(26 * k, 1, (e.x + s.x) / 2, z, side)
         if (e.gold) burst(46 * k, 2, e.x, z, side)
       }
+      // 对手撞飞的车，远远看得见碎片。
+      if (e.type === 'bash' && Math.abs(e.s - s.s) < 90) {
+        burst(8 * k, 0, e.x, toZ(e.s), e.side)
+        burst(14 * k, 1, e.x, toZ(e.s), e.side)
+      }
       if (e.type === 'near') {
         if (e.close) burst(7 * k, 1, s.x + e.side * 0.95, 0.4, -e.side * 0.4)
         if (e.gold) burst(22 * k, 2, s.x + e.side * 2, -1, -e.side)

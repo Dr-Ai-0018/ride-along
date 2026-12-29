@@ -148,6 +148,7 @@ export class Sim {
   rivalAt = 0
   rivalsLeft = 0
   /** 最早什么时候能再一起动手，这次用哪招。 */ pincerAt = 0
+  /** 上一招刚过，这之前谁都不许再动手。 */ lullAt = 0
   team: 'pincer' | 'box' | null = null
   /** 上一招，下一招不重样。 */ lastPlan: Plan | null = null
   merged = true
@@ -485,7 +486,7 @@ export class Sim {
     }
     if (this.sawSunrise || before >= SUNRISE || now < SUNRISE) return
     this.sawSunrise = true
-    this.armor = Math.min(this.armorMax, this.armor + 1)
+    this.armor = Math.max(this.armor, Math.min(this.armorMax, this.armor + 1))
     this.nitro = CFG.nitro.max
     const points = Math.round(800 * this.stake)
     award(this, 'sunrise', points)

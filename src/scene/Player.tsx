@@ -255,7 +255,7 @@ export function Player() {
     {
       const h = U.hurt.value,
         s = live.sim,
-        lost = 1 - s.armor / Math.max(1, s.armorMax),
+        lost = Math.max(0, 1 - s.armor / Math.max(1, s.armorMax)),
         cap = Math.min(1, lost * 1.2 + 0.28)
       if (useGame.getState().phase === 'pick') h.set(0, 0, 0)
       h.x = Math.min(h.x, cap)

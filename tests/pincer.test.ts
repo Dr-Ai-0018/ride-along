@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CFG } from '../src/game/config'
 import { DIFFICULTY, type Difficulty } from '../src/game/difficulty'
-import { makeRival } from '../src/game/rival'
+import { makeRival, settle } from '../src/game/rival'
 import { Sim } from '../src/game/sim'
 import type { GameEvent, Vehicle } from '../src/game/types'
 import { demoUsage } from '../src/game/usage'
@@ -170,6 +170,78 @@ describe('车速讲理', () => {
       s.step(1 / 60, { steer: 0, throttle: 1, boost: true })
     }
     expect(s.beaten).toBe(1)
+  })
+})
+
+describe('地狱的对手撞得开路', () => {
+  const run = (level: Difficulty, kind: 'car' | 'truck', nitro: number) => {
+    const s = pair(level)
+    s.vehicles.splice(1)
+    const o = s.vehicles[0]!
+    Object.assign(o, { x: 5.4, s: s.s - 60, v: 60, lane: 3, toLane: 3 })
+    Object.assign(o.rival!, { gas: 0, itch: 99, nitro, state: 'chase' })
+    // 四条道都堵上，躲不开
+    const wall = [-5.4, -1.8, 1.8, 5.4].map((x, i): Vehicle => ({
+      ...o,
+      id: 9100 + i,
+      kind,
+      x,
+      lane: i,
+      toLane: i,
+      s: s.s - 25,
+      v: 20,
+      rival: undefined,
+    }))
+    s.vehicles.push(...wall)
+    let bash = 0,
+      spent = true
+    for (let i = 0; i < 90; i++) {
+      s.invulnerable = 9
+      s.step(1 / 60, { steer: 0, throttle: 1, boost: false })
+      for (const e of s.drain())
+        if (e.type === 'bash') {
+          bash++
+          spent = o.rival!.boosting
+        }
+    }
+    return { bash, spent }
+  }
+  it('喷着氮气撞飞小车，没气就过不去，货车撞不开', () => {
+    expect(run('hell', 'car', 90).bash).toBeGreaterThan(0)
+    expect(run('hell', 'car', 90).spent).toBe(true)
+    expect(run('hell', 'truck', 90).bash).toBe(0)
+    expect(run('extreme', 'car', 90).bash).toBe(0)
+  })
+  it('撞翻对手多一格车况，最多两格；别的难度不超上限', () => {
+    for (const [level, most] of [
+      ['hell', 2],
+      ['extreme', 2],
+      ['normal', 3],
+    ] as const) {
+      const s = pair(level)
+      s.armor = s.armorMax = DIFFICULTY[level].armor
+      for (const o of s.vehicles) settle(s, o.rival!, 'ko')
+      expect(s.armor).toBe(most)
+    }
+  })
+  it('两招之间隔得开', () => {
+    for (let seed = 1; seed < 7; seed++) {
+      const s = new Sim(u, seed)
+      s.rules = DIFFICULTY.hell
+      s.startDay(3)
+      let end = -99,
+        busy = false
+      for (let k = 0; k < 60 * 60 && !s.dead; k++) {
+        s.armor = 9
+        s.storm = 150
+        s.step(1 / 60, { steer: 0, throttle: 1, boost: k % 500 < 120 })
+        s.drain()
+        const on = s.vehicles.some((o) => o.rival?.move && !o.fly)
+        if (on && !busy) expect(s.time - end).toBeGreaterThan(DIFFICULTY.hell.lull - 0.1)
+        if (!on && busy) end = s.time
+        busy = on
+      }
+    }
   })
 })
 

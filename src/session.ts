@@ -1086,7 +1086,7 @@ function react(e: GameEvent) {
       break
     case 'repair':
       popup({
-        text: e.why === 'ko' ? '撞下对手，修好一格车况' : '老司机：修好一格车况',
+        text: e.why === 'ko' ? '撞下对手，车况 +1' : '老司机：修好一格车况',
         tone: 'friend',
         side: 0,
       })

@@ -29,6 +29,9 @@ export interface Rules {
   /** 追上你以后要比多远，米。 */ race: number
   /** 对手隔多久动一次手，按普通档的几成算。 */ itch: number
   /** 对手自己回氮气的快慢，按普通档的几倍算。 */ gas: number
+  /** 对手喷着氮气也能撞飞小车，跟你一样。 */ ram: boolean
+  /** 撞翻对手能多攒几格车况，超出上限的。 */ bonus: number
+  /** 两次出招之间至少隔几秒，给你喘口气。 */ lull: number
   /** 甩掉一拨后，隔多久来下一拨，按普通档的几成算。 */ rest: number
   /** 堵在前面的会不会故意急刹。 */ brake: boolean
 }
@@ -53,6 +56,9 @@ const normal: Rules = {
   team: [],
   engine: 0,
   graze: 0,
+  ram: false,
+  bonus: 0,
+  lull: 0,
   gone: CFG.rival.gone,
   rest: 1,
   race: CFG.rival.race,
@@ -135,7 +141,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     ...normal,
     name: '地狱',
     rate: 4.5,
-    how: '车况只有 1 格，过站不修车；车最多，第一段就包夹，对手车快、咬得久',
+    how: '车况只有 1 格，过站不修车；车最多，第一段就包夹，对手能撞飞挡路的车，撞翻他多给一格车况',
     armor: 1,
     traffic: 1.3,
     truck: 0.25,
@@ -153,6 +159,9 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     itch: 0.5,
     gas: 3,
     graze: 1,
+    ram: true,
+    bonus: 1,
+    lull: 3,
     gone: 280,
     rest: 0.5,
     stop: 'live',

@@ -1,3 +1,4 @@
+import { launch } from './contact'
 import { CFG, ROAD_HALF, laneX } from './config'
 import { STRETCH } from './stretch'
 import { clamp } from './rng'
@@ -118,6 +119,7 @@ function attack(sim: Sim, o: Vehicle, r: Rival, dt: number, lead: number) {
       }
     } else if ((m.go -= dt) <= 0) {
       r.move = null
+      sim.lullAt = sim.time + sim.rules.lull
       r.itch = (3.4 - r.ram * 1.5 + sim.luck()) * sim.rules.itch
     }
     return
@@ -151,7 +153,7 @@ function attack(sim: Sim, o: Vehicle, r: Rival, dt: number, lead: number) {
     // 贴着护栏那侧没地方，就换另一侧。
     side = Math.abs(sim.x + own * 3.2) < ROAD_HALF - 0.9 ? own : -own
   r.post = { side: flank ? side : 0, lead: plan === 'block' ? 13 : plan === 'rear' ? -14 : 0 }
-  if (r.itch > 0 || sim.invulnerable > 0 || sim.inTunnel) return
+  if (r.itch > 0 || sim.invulnerable > 0 || sim.inTunnel || sim.time < sim.lullAt) return
   // 一次只许一个人动手，免得躲了这个撞那个。
   if (sim.vehicles.some((q) => q !== o && !q.fly && q.rival?.move)) return
   const wind = 0.62 - Math.min(1, sim.pace / 6) * 0.2,
@@ -221,10 +223,13 @@ export function driveRival(sim: Sim, dt: number) {
       post = r.post,
       rear = m?.kind === 'rear' && m.wind <= 0,
       braking = m?.kind === 'block' && m.wind <= 0,
+      // 喷着氮气能撞飞小车，货车和别的对手不行；气不够就老实绕。
+      soft = (q: Vehicle) =>
+        sim.rules.ram && !q.rival && q.kind !== 'truck' && r.stun <= 0 && r.nitro > (r.boosting ? 1 : 22),
       room = (x: number) => {
         let d = 90
         for (const q of sim.vehicles)
-          if (q !== o && !q.fly && Math.abs(q.x - x) < SIZE[q.kind].w + 1.15 && q.s > o.s - 7)
+          if (q !== o && !q.fly && !soft(q) && Math.abs(q.x - x) < SIZE[q.kind].w + 1.15 && q.s > o.s - 7)
             d = Math.min(d, q.s - o.s - SIZE[q.kind].l - 2.2 - Math.max(0, o.v - q.v) * 0.5)
         if (!rear && Math.abs(sim.x - x) < 2.1 && sim.s > o.s - 7) d = Math.min(d, sim.s - o.s - 5)
         return d
@@ -300,10 +305,22 @@ export function driveRival(sim: Sim, dt: number) {
     if (r.stun > 0) want = Math.min(want, Math.max(20, sim.v - 12))
     if (open < 12) want = Math.min(want, o.v - 10)
 
+    // 挡路的小车就在眼前，喷着撞过去。
+    const plough = sim.vehicles.some(
+      (q) =>
+        q !== o &&
+        !q.fly &&
+        soft(q) &&
+        q.s > o.s &&
+        q.s - o.s < 9 + Math.max(0, o.v - q.v) * 0.35 &&
+        Math.abs(q.x - o.x) < SIZE[q.kind].w + SIZE.car.w + 0.3,
+    )
     // 比发动机还快的部分只能靠氮气，喷着就耗，用完就没。
+    if (plough) r.boosting = true
     if (r.boosting) {
       r.nitro = Math.max(0, r.nitro - CFG.nitro.drain * dt)
-      if (r.nitro <= 0 || want <= engine || (!rear && (open < 26 || bendy))) r.boosting = false
+      if (r.nitro <= 0) r.boosting = false
+      else if (!plough && (want <= engine || (!rear && (open < 26 || bendy)))) r.boosting = false
     } else {
       r.nitro = Math.min(100, r.nitro + (6 + r.gas * 10) * sim.rules.gas * dt)
       if (want > engine + 2 && (rear || (r.nitro > 30 && open > 40 && !bendy))) r.boosting = r.nitro > 0
@@ -316,7 +333,10 @@ export function driveRival(sim: Sim, dt: number) {
     for (const q of sim.vehicles)
       if (q !== o && !q.fly && q.s > o.s && Math.abs(q.x - o.x) < SIZE[q.kind].w + SIZE.car.w + 0.1) {
         const gap = q.s - o.s - SIZE[q.kind].l - SIZE.car.l - 0.4
-        if (gap < go) {
+        if (gap < go && r.boosting && soft(q)) {
+          launch(sim, q, o)
+          sim.events.push({ type: 'bash', x: q.x, s: q.s, side: Math.sign(q.x - o.x) || 1 })
+        } else if (gap < go) {
           go = Math.max(0, gap)
           o.v = Math.min(o.v, q.v)
         }
@@ -357,7 +377,7 @@ export function settle(sim: Sim, r: Rival, stage: 'win' | 'lose' | 'ko' | 'gone'
     award(sim, 'rival', pts)
     sim.beaten++
     // 把人撞下去才修车：主动招惹他，有风险也有回报。
-    if (stage === 'ko' && sim.armor < sim.armorMax) {
+    if (stage === 'ko' && sim.armor < sim.armorMax + sim.rules.bonus) {
       sim.armor++
       sim.events.push({ type: 'repair', why: 'ko' })
     }

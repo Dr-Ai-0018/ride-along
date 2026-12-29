@@ -364,6 +364,8 @@ class Sound {
       this.hiss(900, 120, 0.4, 0.8)
       this.tone(130, 0.3, 0.4, 'square', 36)
     }
+    // 对手撞飞别人，隔着一段路听见一声闷响。
+    if (e.type === 'bash' && Math.abs(e.s - live.sim.s) < 60) this.hiss(420, 90, 0.3, 0.3)
     if (e.type === 'hit') {
       this.hiss(500, 80, 0.6, 1)
       this.tone(90, 0.5, 0.5, 'sawtooth', 28)

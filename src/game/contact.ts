@@ -111,8 +111,9 @@ function sweep(sim: Sim, o: Vehicle, deep: number) {
   }
 }
 
-export function launch(sim: Sim, o: Vehicle) {
-  const side = Math.sign(o.x - sim.x) || 1
+/** 撞飞；by 是谁撞的，默认是你。 */
+export function launch(sim: Sim, o: Vehicle, by: { x: number; v: number } = sim) {
+  const side = Math.sign(o.x - by.x) || 1
   o.fly = {
     vx: side * (5 + sim.rng() * 6),
     vy: o.kind === 'truck' ? 6 : 9 + sim.rng() * 4,
@@ -121,7 +122,7 @@ export function launch(sim: Sim, o: Vehicle) {
     rot: 0,
     t: 0,
   }
-  o.v = sim.v * (o.kind === 'truck' ? 0.75 : 1.05)
+  o.v = by.v * (o.kind === 'truck' ? 0.75 : 1.05)
 }
 function smash(sim: Sim, o: Vehicle, scored: boolean, burst: number, heavy: number) {
   launch(sim, o)
@@ -160,6 +161,7 @@ function clash(sim: Sim, o: Vehicle, r: Rival) {
       diff = mine - his,
       braked = r.move?.kind === 'block' && r.move.wind <= 0 && ds > 0 && !side && !sim.boosting,
       won = braked && !sim.rules.tame ? -1 : diff > C.even ? 1 : diff < -C.even && !sim.rules.tame ? -1 : 0
+    if (r.move) sim.lullAt = sim.time + sim.rules.lull
     r.move = null
     r.itch = 2.2 + sim.luck() * 1.5
     let points = 0

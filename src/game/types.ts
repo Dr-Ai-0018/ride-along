@@ -125,6 +125,8 @@ export type GameEvent =
   /** 两个对手一起夹过来；夹空了他俩互撞。 */
   | { type: 'pincer' }
   | { type: 'box' }
+  /** 对手喷着氮气撞飞了挡路的车。 */
+  | { type: 'bash'; x: number; s: number; side: number }
   | { type: 'sandwich'; points: number; x: number; s: number }
   /** 和对手撞上：谁赢，在哪。 */
   | { type: 'clash'; won: 1 | 0 | -1; points: number; x: number; s: number; left: number; braked: boolean }

@@ -213,7 +213,7 @@ export function RunHud({ roster }: { roster: Member[] }) {
       <div className="gauge">
         <div className="armor" aria-label={`车况 ${hud.armor} / ${hud.armorMax}`}>
           <span>车况</span>
-          {Array.from({ length: hud.armorMax }, (_, i) => (
+          {Array.from({ length: Math.max(hud.armorMax, hud.armor) }, (_, i) => (
             <i key={i} className={i < hud.armor ? 'ok' : ''} />
           ))}
         </div>

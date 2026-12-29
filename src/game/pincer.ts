@@ -20,6 +20,7 @@ function fair(sim: Sim) {
     sim.merged &&
     !sim.inTunnel &&
     sim.invulnerable <= 0 &&
+    sim.time >= sim.lullAt &&
     sim.v > 25 &&
     sim.storm > 60 &&
     Math.abs(sim.x) < ROAD_HALF - 3.4 &&
