@@ -13,7 +13,7 @@ import {
   setWeather,
   useGame,
 } from '../session'
-import { ACTIONS, keyName, rebind, resetKeys, useKeys } from './keys'
+import { ACTIONS, keyName, rebind, resetKeys, setWasd, useKeys } from './keys'
 
 export function LevelPick() {
   const { level, autoGas } = useGame()
@@ -137,7 +137,7 @@ export function SkyPick() {
 export function KeyPanel({ onClose }: { onClose: () => void }) {
   const electric = useGame((s) => s.vehicle === 'electric')
   const actions = electric ? ACTIONS.filter((a) => !['gearUp', 'gearDown', 'clutch'].includes(a.id)) : ACTIONS
-  const { keys, listening } = useKeys(),
+  const { keys, listening, wasd } = useKeys(),
     [bad, setBad] = useState(false)
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -168,18 +168,25 @@ export function KeyPanel({ onClose }: { onClose: () => void }) {
             ? '按下想用的键，Esc 取消。'
             : '点一项，再按新键。和别的键重复时会自动对调。'}
       </p>
+      <div className="gearbox wasd" role="group" aria-label="字母键开车">
+        <button aria-pressed={wasd} onClick={() => setWasd(!wasd)}>
+          WASD 开车
+        </button>
+        <span>{wasd ? '方向键和字母键都能开，字母可以改' : '现在用方向键开车'}</span>
+      </div>
       <ul>
         {actions.map((a) => (
           <li key={a.id}>
             <button
               aria-pressed={listening === a.id}
+              disabled={'also' in a && !wasd}
               onClick={() => {
                 setBad(false)
                 useKeys.setState({ listening: a.id })
               }}
             >
               <span>{a.name}</span>
-              <kbd>{listening === a.id ? '…' : keyName(keys[a.id])}</kbd>
+              {(!('also' in a) || wasd) && <kbd>{listening === a.id ? '…' : keyName(keys[a.id])}</kbd>}
               {'also' in a && (
                 <kbd>{{ ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }[a.also]}</kbd>
               )}

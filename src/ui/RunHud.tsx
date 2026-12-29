@@ -5,6 +5,7 @@ import { CFG } from '../game/config'
 import { HABITS, activeCombos } from '../game/passengers'
 import { dayTraffic, type Member } from '../game/usage'
 import { Coach } from './Coach'
+import { Lesson } from './Lesson'
 import { Dial } from './Dial'
 import { Stop } from './Stop'
 import { keyName, useKeys } from './keys'
@@ -66,13 +67,13 @@ function Day() {
 const TOUCH = REST === 1,
   LAB = location.hash === '#lab'
 export function RunHud({ roster }: { roster: Member[] }) {
-  const { hud, seated, offers, popups, banner, mark, sunrise, view, autoGas } = useGame(),
+  const { hud, seated, offers, popups, banner, mark, sunrise, view, autoGas, lesson } = useGame(),
     driftKey = TOUCH ? '漂移' : keyName(useKeys((s) => s.keys.drift)),
     next = CFG.tiers[hud.tier],
     danger = hud.sand
   return (
     <div
-      className={`hud ${view}${autoGas ? '' : ' pedals'}`}
+      className={`hud ${view}${autoGas ? '' : ' pedals'}${lesson ? ' lesson' : ''}`}
       style={{ '--tier': TIER_COLOR[hud.tier] } as React.CSSProperties}
     >
       <div className="heat" style={{ opacity: hud.heat > 0 ? 0.12 + hud.heat * 0.14 : 0 }} />
@@ -241,6 +242,7 @@ export function RunHud({ roster }: { roster: Member[] }) {
         </div>
       </div>
       <Coach />
+      <Lesson />
       <Stop />
       {LAB && (
         <div className="sim">

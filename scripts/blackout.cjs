@@ -18,6 +18,7 @@ const mode = process.argv[2]
   })
   p.setDefaultTimeout(30000)
   p.on('pageerror', (e) => console.log('ERR', e.message))
+  await p.addInitScript(() => localStorage.setItem('nc:lesson', '1')) // 教程另查，见 lesson.cjs
   await p.goto('file:///w/dist/index.html#lab')
   await p.waitForFunction(() => window.nc3 && nc.useGame.getState().ready)
   // HOUR=9 换到白天再查一遍

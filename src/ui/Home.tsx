@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { REST, setVehicle, showWall, startRun, useGame } from '../session'
+import { REST, setVehicle, showWall, begin, startLesson, useGame } from '../session'
 import { sourceUrl } from '../bridge/link'
 import { sound } from '../audio'
 import { DIFFICULTY } from '../game/difficulty'
@@ -22,7 +22,7 @@ export function Home({ open }: { open: (p: Panel) => void }) {
     source = sourceUrl(),
     go = (road: 'free' | 'daily') => {
       sound.start()
-      startRun(road)
+      begin(road)
     }
   return (
     <main className="home">
@@ -46,7 +46,7 @@ export function Home({ open }: { open: (p: Panel) => void }) {
           ) : (
             <>
               <kbd>←</kbd>
-              <kbd>→</kbd> 换道　<kbd>{keyName(keys.boost)}</kbd> 喷氮气　其余的路上教你
+              <kbd>→</kbd> 换道　<kbd>{keyName(keys.boost)}</kbd> 喷氮气　第一次上车先教你开
             </>
           )}
         </p>
@@ -67,6 +67,15 @@ export function Home({ open }: { open: (p: Panel) => void }) {
         <button onClick={() => open('records')}>里程册</button>
         <button onClick={() => open('medals')}>成就</button>
         <button onClick={showWall}>大屏</button>
+        <button
+          disabled={!ready}
+          onClick={() => {
+            sound.start()
+            startLesson()
+          }}
+        >
+          新手教程
+        </button>
         <button onClick={() => open('say')}>反馈</button>
       </nav>
       <p className="credit">

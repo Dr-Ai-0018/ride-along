@@ -22,6 +22,7 @@ const { gunzipSync } = require('node:zlib'),
     tap = (name) => p.getByRole('button', { name, exact: true }).first().click()
   p.setDefaultTimeout(30000)
   p.on('pageerror', (e) => bad.push(e.message))
+  await p.addInitScript(() => localStorage.setItem('nc:lesson', '1')) // 教程另查，见 lesson.cjs
   await p.goto('file:///w/dist/index.html#lab')
   await p.waitForFunction(() => window.nc?.useGame.getState().ready)
   await tap('反馈')

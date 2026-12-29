@@ -8,6 +8,7 @@ import {
   leaveWords,
   live,
   roster,
+  leaveLesson,
   startRun,
   toMenu,
   toggleMute,
@@ -248,7 +249,7 @@ function Over({ say }: { say: () => void }) {
 }
 export function App() {
   useControls()
-  const { phase, paused, muted } = useGame(),
+  const { phase, paused, muted, lesson } = useGame(),
     [panel, open] = useState<Panel>(null),
     close = useCallback(() => open(null), []),
     openKeys = () => open('keys'),
@@ -276,8 +277,10 @@ export function App() {
       {paused && panel !== 'keys' && (
         <main className="sheet center">
           <h1>暂停了</h1>
-          <p className="lead">中途重开或回首页，这把不记成绩。</p>
-          <GearboxPick />
+          <p className="lead">
+            {lesson ? '教程不记成绩，跳过以后首页还能再上。' : '中途重开或回首页，这把不记成绩。'}
+          </p>
+          {!lesson && <GearboxPick />}
           <QualityPick />
           <div className="row">
             <button className="primary" autoFocus onClick={togglePause}>
@@ -286,9 +289,15 @@ export function App() {
             <button className="quiet rekey" onClick={openKeys}>
               改按键
             </button>
-            <button className="quiet" onClick={() => startRun(useGame.getState().road)}>
-              重开一把
-            </button>
+            {lesson ? (
+              <button className="quiet" onClick={leaveLesson}>
+                跳过教程
+              </button>
+            ) : (
+              <button className="quiet" onClick={() => startRun(useGame.getState().road)}>
+                重开一把
+              </button>
+            )}
             <button className="quiet" onClick={toMenu}>
               回首页
             </button>

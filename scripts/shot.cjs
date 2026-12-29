@@ -33,6 +33,7 @@ const name = process.argv[2],
       bad.push(m.text().slice(0, 500))
   })
   p.on('request', (r) => /^https?:/.test(r.url()) && bad.push('外网 ' + r.url()))
+  await p.addInitScript(() => localStorage.setItem('nc:lesson', '1')) // 教程另查，见 lesson.cjs
   await p.goto('file:///w/dist/index.html#lab')
   await p.waitForFunction(() => window.nc?.useGame.getState().ready)
   await p.evaluate((sky) => window.nc.setWeather(sky), sky)

@@ -2,12 +2,13 @@ import { useEffect } from 'react'
 import { sound } from '../audio'
 import {
   aim,
+  begin,
+  leaveLesson,
   choose,
   rest,
   letGo,
   live,
   nextView,
-  startRun,
   toMenu,
   toggleMute,
   togglePause,
@@ -19,8 +20,10 @@ export function useControls() {
   useEffect(() => {
     const down = new Set<string>(),
       any = (id: Action) => {
-        const a = ACTIONS.find((x) => x.id === id)!
-        return down.has(useKeys.getState().keys[id]) || ('also' in a && down.has(a.also))
+        const a = ACTIONS.find((x) => x.id === id)!,
+          { keys, wasd } = useKeys.getState()
+        if (!('also' in a)) return down.has(keys[id])
+        return down.has(a.also) || (wasd && down.has(keys[id]))
       }
     const sync = () => {
       const i = live.input
@@ -40,8 +43,11 @@ export function useControls() {
         code = norm(e.code),
         driving = (phase === 'run' || phase === 'station') && !useGame.getState().paused,
         { keys } = useKeys.getState(),
+        { wasd } = useKeys.getState(),
         near = driving && phase === 'run' && offers.length > 0,
-        mine = ACTIONS.some((a) => keys[a.id] === code || ('also' in a && a.also === code))
+        mine = ACTIONS.some((a) =>
+          'also' in a ? a.also === code || (wasd && keys[a.id] === code) : keys[a.id] === code,
+        )
       if (mine && driving) e.preventDefault()
       if (e.repeat) return
       sound.start()
@@ -58,7 +64,8 @@ export function useControls() {
         togglePause()
       if (phase === 'pick' && e.code === 'Escape') toMenu()
       if (ready && (phase === 'menu' || phase === 'over') && e.code === 'Enter' && !onButton)
-        startRun(useGame.getState().road)
+        begin(useGame.getState().road)
+      if (driving && useGame.getState().lesson?.done && e.code === 'Enter' && !onButton) leaveLesson()
       if (phase === 'pick' || (phase === 'station' && driving) || near) {
         const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1],
           o = offers[Number(n) - 1]

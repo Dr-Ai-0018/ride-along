@@ -82,6 +82,7 @@ const way = process.argv[2] === 'flat' ? 'flat' : 'upright'
     }, sel)
     ok(`${where}布局 ${out.join('；')}`, !out.length)
   }
+  await p.addInitScript(() => localStorage.setItem('nc:lesson', '1')) // 教程另查，见 lesson.cjs
   await p.goto('file:///w/dist/index.html#lab')
   await p.waitForFunction(() => window.nc?.useGame.getState().ready, null, { timeout: 45000 })
   await p.evaluate(() => nc.perf.setState({ quality: 'smooth' })) // 固定画质，别让自动档半路换

@@ -25,7 +25,7 @@ const learn = (id: Lesson) => {
 }
 /** 边开边教：到了用得上的那一刻才说一句，做到了就不再出现。 */
 export function Coach() {
-  const { hud, phase, banner, autoGas } = useGame(),
+  const { hud, phase, banner, autoGas, lesson } = useGame(),
     keys = useKeys((s) => s.keys),
     touch = REST === 1,
     [, redraw] = useState(0)
@@ -47,7 +47,7 @@ export function Coach() {
       live.listeners.delete(off)
     }
   }, [])
-  if (phase !== 'run') return null
+  if (phase !== 'run' || lesson) return null
   const t = live.sim.time
   if (hud.speed > 190) learn('gas')
   const say: [Lesson, boolean, string][] = [

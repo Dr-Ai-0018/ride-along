@@ -21,6 +21,7 @@ const { chromium } = require('/app/node_modules/playwright')
     },
     phase = (v) => p.waitForFunction((v) => window.nc.useGame.getState().phase === v, v),
     tap = (name) => p.getByRole('button', { name }).first().click()
+  await p.addInitScript(() => localStorage.setItem('nc:lesson', '1')) // 教程另查，见 lesson.cjs
   await p.goto('file:///w/dist/index.html#lab')
   await p.waitForFunction(() => window.nc?.useGame.getState().ready)
   await p.evaluate(() => (window.ncStill = true))

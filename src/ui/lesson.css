@@ -1,0 +1,115 @@
+/* 教程时收掉用不上的读数，只留路、仪表和提示。 */
+.hud.lesson :is(.score, .seats, .day, .storm, .armor, .banner, .mark) {
+  display: none;
+}
+.teach {
+  position: absolute;
+  left: 50%;
+  top: 76px;
+  transform: translateX(-50%);
+  width: min(560px, 100% - 28px);
+  padding: 14px 24px 16px;
+  text-align: center;
+  background: #05080de0;
+  border-radius: 6px;
+}
+.teach small {
+  color: var(--ink3);
+  font-size: 13px;
+}
+.teach p {
+  margin: 6px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.teach.good p {
+  color: #ffb765;
+}
+.teach .press {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  min-height: 46px;
+  margin-top: 12px;
+}
+.hud .teach kbd {
+  display: inline-block;
+  min-width: 46px;
+  padding: 8px 14px;
+  font-size: 20px;
+  line-height: 28px;
+  color: var(--ink);
+  background: #131b28;
+  border: 1px solid #4a586e;
+  border-radius: 5px;
+}
+.teach kbd.on {
+  color: #0b0f16;
+  background: #ffb765;
+  border-color: #ffb765;
+}
+.teach .skip {
+  position: absolute;
+  left: 12px;
+  top: 8px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink2);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.teach.end p {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+.teach.end h2 {
+  margin: 4px 0 0;
+  font-size: 28px;
+}
+.teach.end .row {
+  justify-content: center;
+  margin-top: 16px;
+}
+.gearbox.wasd {
+  margin-bottom: 12px;
+}
+.keypanel li button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+@media (max-width: 760px) {
+  .teach {
+    padding: 12px 16px 14px;
+  }
+  .teach p {
+    font-size: 17px;
+  }
+}
+@media (max-height: 480px) and (min-width: 640px) {
+  .teach {
+    top: 8px;
+    width: min(480px, 100% - 340px);
+    padding: 8px 14px 10px;
+  }
+  .teach .press {
+    min-height: 34px;
+    margin-top: 6px;
+  }
+  .teach kbd {
+    padding: 2px 12px;
+  }
+  .teach p {
+    font-size: 16px;
+  }
+}
+/* 横屏手机地方小，跳过放到最下面一行 */
+@media (max-height: 480px) and (min-width: 640px) {
+  .teach .skip {
+    position: static;
+    padding: 4px 8px 0;
+  }
+}

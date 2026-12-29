@@ -15,6 +15,7 @@ const hour = process.argv[2] ?? '9'
   })
   const p = await b.newPage({ viewport: { width: 320, height: 180 } })
   p.setDefaultTimeout(100000)
+  await p.addInitScript(() => localStorage.setItem('nc:lesson', '1')) // 教程另查，见 lesson.cjs
   await p.goto(`file://${process.env.PAGE ?? '/w/dist/index.html'}#lab`)
   await p.waitForFunction(() => window.nc?.useGame.getState().ready && window.nc3?.state)
   const out = await p.evaluate(async (hour) => {

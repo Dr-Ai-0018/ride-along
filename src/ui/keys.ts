@@ -39,8 +39,28 @@ const save = (keys: Keys) => {
     /* 存不了就只在这次有效 */
   }
 }
-export const useKeys = create<{ keys: Keys; listening: Action | null }>(() => ({
-  keys: read(),
+/** 字母键也能开车，默认关。以前改过方向键位的人接着用。 */
+const letters = (keys: Keys) => {
+  try {
+    const kept = localStorage.getItem('nc:wasd')
+    if (kept !== null) return kept === '1'
+  } catch {
+    /* 读不了就按默认 */
+  }
+  return ACTIONS.some((a) => 'also' in a && keys[a.id] !== a.key)
+}
+const first = read()
+export const setWasd = (wasd: boolean) => {
+  try {
+    localStorage.setItem('nc:wasd', wasd ? '1' : '0')
+  } catch {
+    /* 存不了就只在这次有效 */
+  }
+  useKeys.setState({ wasd, listening: null })
+}
+export const useKeys = create<{ keys: Keys; listening: Action | null; wasd: boolean }>(() => ({
+  keys: first,
+  wasd: letters(first),
   listening: null,
 }))
 /** 换键：新键要是已经有主，就和它对调，永远不会一键两用。 */
@@ -57,6 +77,7 @@ export function rebind(id: Action, raw: string) {
 }
 export const resetKeys = () => {
   save(DEFAULT)
+  setWasd(false)
   useKeys.setState({ keys: DEFAULT, listening: null })
 }
 const NAMES: Record<string, string> = {

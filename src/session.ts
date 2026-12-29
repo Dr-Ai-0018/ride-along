@@ -30,6 +30,7 @@ import type { GameEvent, Input, Rival, WreckNote } from './game/types'
 import { assignHabits, demoUsage, type Member, type Usage } from './game/usage'
 import { WEATHER, forecast, weatherName, turnTo, type Weather, type WeatherPick } from './game/weather'
 import { jot, rewind, watch } from './tape'
+import { Lesson, type Press } from './game/lesson'
 
 export type Phase = 'menu' | 'wall' | 'pick' | 'run' | 'station' | 'over'
 export interface Popup {
@@ -120,6 +121,14 @@ interface State {
   /** 入弯减速：急弯前替你收油点刹。 */ ease: boolean
   /** 轮胎试车版，不记成绩。 */ tyre: boolean
   road: Road
+  /** 正在上新手教程：第几步、说什么、按哪几个键。 */ lesson: null | {
+    at: number
+    of: number
+    text: string
+    keys: Press[]
+    good: boolean
+    done: boolean
+  }
   /** 用的是站点递来的真实用量。 */ real: boolean
   phase: Phase
   paused: boolean
@@ -278,6 +287,7 @@ const firstLevel = (): Difficulty => {
 }
 export const useGame = create<State>(() => ({
   road: 'free',
+  lesson: null,
   real: false,
   phase: 'menu',
   paused: false,
@@ -401,6 +411,7 @@ function popup(p: Omit<Popup, 'id'>) {
 }
 export function startRun(road: Road = 'free') {
   runDay = dayKey(new Date())
+  teacher = null
   rewind()
   const daily = road === 'daily'
   const old = daily ? null : mine(),
@@ -421,6 +432,7 @@ export function startRun(road: Road = 'free') {
   pickRng = makeRng(daily ? live.sim.seed : dice())
   set({
     road,
+    lesson: null,
     sky: live.sim.weather,
     phase: 'pick',
     paused: false,
@@ -440,6 +452,63 @@ export function startRun(road: Road = 'free') {
     aiming: null,
     offers: makeOffers(daily ? fixedRoster : roster, [], pickRng),
   })
+}
+/** 新手教程，见 game/lesson。上过或者跳过就不再自动出现，首页随时能再上。 */
+let teacher: Lesson | null = null,
+  after: Road = 'free'
+const schooled = () => load<unknown>('nc:lesson', 0) === 1 || useRecords.getState().career.runs > 0
+/** 首页的上车：第一次来的先上教程。 */
+export const begin = (road: Road = 'free') => (schooled() ? startRun(road) : startLesson(road))
+export function startLesson(next: Road = 'free') {
+  live.still?.()
+  after = next
+  const s = newRoad([], 7, 7)
+  s.vehicle = get().vehicle
+  live.sim = s
+  teacher = new Lesson(s, get().autoGas, REST === 1)
+  Object.assign(live, {
+    flame: '#6fd3ff',
+    delivery: null,
+    seated: [],
+    preview: null,
+    slow: 0,
+    shake: 0,
+    flash: 0,
+  })
+  letGo()
+  log = newLog()
+  set({
+    road: 'free',
+    sky: s.weather,
+    phase: 'run',
+    paused: false,
+    day: s.day,
+    seated: [],
+    offers: [],
+    choice: null,
+    aiming: null,
+    result: null,
+    popups: [],
+    sunrise: null,
+    banner: null,
+    mark: null,
+  })
+  teach()
+  snapshot()
+}
+/** 把教程这会儿的样子交给界面，变了才更新。 */
+function teach() {
+  const t = teacher
+  if (!t) return
+  const now = { at: t.at, of: t.steps.length, text: t.text, keys: t.keys, good: t.cheering, done: t.done },
+    was = get().lesson
+  if (t.done) save('nc:lesson', 1)
+  if (JSON.stringify(was) !== JSON.stringify(now)) set({ lesson: now })
+}
+/** 上完或者跳过，接着去上车。 */
+export function leaveLesson() {
+  save('nc:lesson', 1)
+  startRun(after)
 }
 /** 打开页面后的第一把从匝道起步，之后都接着往前开，不再从零加速。 */
 let ramped = false
@@ -612,6 +681,8 @@ export const showWall = () => {
   set({ phase: 'wall' })
 }
 export const toMenu = () => {
+  if (teacher) save('nc:lesson', 1)
+  teacher = null
   live.still?.()
   // 从大屏回来路没变，接着开
   if (get().phase !== 'wall') {
@@ -623,6 +694,7 @@ export const toMenu = () => {
   live.preview = null
   set({
     road: 'free',
+    lesson: null,
     phase: 'menu',
     hud: HUD0,
     paused: false,
@@ -1077,7 +1149,7 @@ export function advance(raw: number) {
   live.flash *= Math.exp(-dt * 4)
   if (live.delivery && (live.delivery.t += dt) > 2.2) live.delivery = null
   const halt = phase === 'station' && live.sim.rules.stop === 'halt'
-  live.flow = halt ? 0 : 1
+  live.flow = halt ? 0 : teacher ? teacher.flow(live.input) : 1
   // 过站选人时照样是你在开，简单和普通这段路不会出事，见 sim.rest。
   if ((phase === 'run' || phase === 'station') && !paused) {
     let left = dt * (live.slow > 0 ? live.slowTo : 1) * live.flow
@@ -1088,21 +1160,27 @@ export function advance(raw: number) {
       const before = s.s
       const speed = Math.abs(s.v) * 3.6
       s.step(h, live.input)
-      watch(s, live.input)
+      if (!teacher) watch(s, live.input)
       if (!s.closed) {
         log.meters += s.s - before
         log.seconds += h
         log.topSpeed = Math.max(log.topSpeed, speed, Math.abs(s.v) * 3.6)
       }
       left -= h
-      for (const e of live.sim.drain()) {
-        jot(s, e)
+      const events = live.sim.drain()
+      for (const e of events) {
+        if (!teacher) jot(s, e)
         react(e)
+      }
+      if (teacher) {
+        teacher.after(h, events)
+        left *= teacher.flow(live.input) > 0 ? 1 : 0 // 刚好开到该按键的地方，马上停
       }
     }
     const s = live.sim,
       gate = s.dayStart + s.dayLength - s.s
     if (get().phase === 'run' && s.rules.stop === 'live' && gate < CFG.scene.choose) ask()
+    teach()
     hudAt += dt
     if (hudAt > 0.05) {
       hudAt = 0

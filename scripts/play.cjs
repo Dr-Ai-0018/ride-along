@@ -42,6 +42,7 @@ const { chromium } = require('/app/node_modules/playwright')
       process.exit(bad.length ? 1 : 0)
     }
   let parts = 0
+  await p.addInitScript(() => localStorage.setItem('nc:lesson', '1')) // 教程另查，见 lesson.cjs
   await p.goto('file:///w/dist/index.html#lab')
   await until('g.ready')
   await p.keyboard.press('Enter')
