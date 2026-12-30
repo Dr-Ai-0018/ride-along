@@ -10,6 +10,10 @@ import type { Sim } from './sim'
 export const sandNear = (sim: Sim) => clamp(1 - sim.storm / CFG.storm.near, 0, 1)
 
 export function chase(sim: Sim, dt: number) {
+  if (sim.rules.free) {
+    sim.storm = CFG.storm.max
+    return
+  }
   const C = CFG.storm,
     slow = sim.isNight && sim.level('night') === 3 ? 0.88 : 1
   const gain = (sim.v - (C.speed + sim.rules.storm + sim.pace * C.perDay) * slow) * dt

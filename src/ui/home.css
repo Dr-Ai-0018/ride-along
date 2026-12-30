@@ -122,6 +122,16 @@
   }
 }
 @media (max-height: 560px) {
+  /* 横屏矮，三个入口排一行 */
+  .home .go {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 24px;
+  }
+  .home .primary {
+    flex: none;
+    padding: 14px 40px;
+  }
   .home h1 {
     font-size: 54px;
   }

@@ -67,7 +67,7 @@ function Day() {
 const TOUCH = REST === 1,
   LAB = location.hash === '#lab'
 export function RunHud({ roster }: { roster: Member[] }) {
-  const { hud, seated, offers, popups, banner, mark, sunrise, view, autoGas, lesson } = useGame(),
+  const { hud, seated, offers, popups, banner, mark, sunrise, view, autoGas, lesson, road } = useGame(),
     driftKey = TOUCH ? '漂移' : keyName(useKeys((s) => s.keys.drift)),
     next = CFG.tiers[hud.tier],
     danger = hud.sand
@@ -211,12 +211,14 @@ export function RunHud({ roster }: { roster: Member[] }) {
       )}
       <Dial />
       <div className="gauge">
-        <div className="armor" aria-label={`车况 ${hud.armor} / ${hud.armorMax}`}>
-          <span>车况</span>
-          {Array.from({ length: Math.max(hud.armorMax, hud.armor) }, (_, i) => (
-            <i key={i} className={i < hud.armor ? 'ok' : ''} />
-          ))}
-        </div>
+        {road !== 'romp' && (
+          <div className="armor" aria-label={`车况 ${hud.armor} / ${hud.armorMax}`}>
+            <span>车况</span>
+            {Array.from({ length: Math.max(hud.armorMax, hud.armor) }, (_, i) => (
+              <i key={i} className={i < hud.armor ? 'ok' : ''} />
+            ))}
+          </div>
+        )}
         <div
           className={`nitro ${hud.boosting ? (hud.nitro < CFG.nitro.low ? 'hot low' : 'hot') : hud.nitro >= CFG.nitro.min ? 'ready' : ''}`}
         >
@@ -226,20 +228,22 @@ export function RunHud({ roster }: { roster: Member[] }) {
               background: hud.boosting ? live.flame : undefined,
             }}
           />
-          <span>氮气</span>
+          <span>{road === 'romp' ? '无限氮气' : '氮气'}</span>
         </div>
-        <div className={`storm ${danger > 0 ? 'near' : ''}`}>
-          <span>
-            {hud.engulf > 0
-              ? `被沙暴吞没，${Math.max(1, Math.ceil((1 - hud.engulf) * CFG.storm.swallow))} 秒内冲出去`
-              : danger > 0.4
-                ? '沙暴贴上来了'
-                : danger > 0
-                  ? '沙暴越来越近'
-                  : '沙暴在身后'}
-          </span>
-          <b className="n">{Math.max(0, Math.round(hud.storm))} 米</b>
-        </div>
+        {road !== 'romp' && (
+          <div className={`storm ${danger > 0 ? 'near' : ''}`}>
+            <span>
+              {hud.engulf > 0
+                ? `被沙暴吞没，${Math.max(1, Math.ceil((1 - hud.engulf) * CFG.storm.swallow))} 秒内冲出去`
+                : danger > 0.4
+                  ? '沙暴贴上来了'
+                  : danger > 0
+                    ? '沙暴越来越近'
+                    : '沙暴在身后'}
+            </span>
+            <b className="n">{Math.max(0, Math.round(hud.storm))} 米</b>
+          </div>
+        )}
       </div>
       <Coach />
       <Lesson />

@@ -3,7 +3,7 @@ import { REST, setVehicle, showWall, begin, startLesson, useGame } from '../sess
 import { sourceUrl } from '../bridge/link'
 import { sound } from '../audio'
 import { DIFFICULTY } from '../game/difficulty'
-import { bestAt } from '../game/stats'
+import { bestAt, type Road } from '../game/stats'
 import { useRecords } from '../records'
 import { GearboxPick, HelpPick, LevelPick, SkyPick, TyrePick, VehiclePick } from './KeyPanel'
 import { QualityPick } from './Say'
@@ -20,7 +20,7 @@ export function Home({ open }: { open: (p: Panel) => void }) {
     keys = useKeys((s) => s.keys),
     today = new Date(),
     source = sourceUrl(),
-    go = (road: 'free' | 'daily') => {
+    go = (road: Road) => {
       sound.start()
       begin(road)
     }
@@ -37,6 +37,10 @@ export function Home({ open }: { open: (p: Panel) => void }) {
           <span>
             {today.getMonth() + 1} 月 {today.getDate()} 日，普通难度，所有人的路线一样
           </span>
+        </button>
+        <button className="daily" disabled={!ready} onClick={() => go('romp')}>
+          <b>无限氮气</b>
+          <span>喷不完，撞不坏，大货车也能撞飞，不记成绩</span>
         </button>
       </div>
       {career.runs === 0 ? (

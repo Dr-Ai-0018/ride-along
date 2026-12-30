@@ -33,7 +33,9 @@ export function drive(sim: Sim, dt: number, pressed: Input) {
   sim.handbrake = !!input.handbrake
   const electric = sim.vehicle === 'electric'
   const boost = input.boost && !sim.handbrake && (electric || sim.gearbox === 'auto' || sim.gear > 0)
-  if (boost && !sim.boosting && !sim.scraping && sim.nitro >= C.nitro.min) {
+  const { free } = sim.rules
+  if (free) sim.nitro = C.nitro.max
+  if (boost && !sim.boosting && (free || !sim.scraping) && sim.nitro >= C.nitro.min) {
     sim.boosting = true
     sim.boostSmash = 0
     sim.boostFor = 0
@@ -54,7 +56,7 @@ export function drive(sim: Sim, dt: number, pressed: Input) {
       sim.meteorAt = sim.time + 6
       addCombo(sim, 4)
     }
-    sim.nitro -= C.nitro.drain * (burst ? 1.7 : 1) * dt
+    if (!free) sim.nitro -= C.nitro.drain * (burst ? 1.7 : 1) * dt
     if (sim.nitro <= 0 || !boost) {
       sim.boosting = false
       if (sim.nitro <= 0) {
@@ -116,8 +118,9 @@ export function drive(sim: Sim, dt: number, pressed: Input) {
   }
   // 弯没过去，蹭着护栏掉速、断氮气，不扣车况。
   if (sim.scraping) {
-    if (sim.v > C.scrape.speed) sim.v = Math.max(C.scrape.speed, sim.v - C.scrape.rate * dt)
-    if (sim.boosting) {
+    const plow = sim.rules.free && sim.boosting // 无限氮气：喷着就一路蹭过去
+    if (!plow && sim.v > C.scrape.speed) sim.v = Math.max(C.scrape.speed, sim.v - C.scrape.rate * dt)
+    if (sim.boosting && !plow) {
       sim.boosting = false
       sim.cutAt = sim.time
       fade(sim)

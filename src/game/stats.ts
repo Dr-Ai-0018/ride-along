@@ -2,7 +2,7 @@ import { CFG, type Gearbox, type VehicleType } from './config'
 import { levelOf, type Difficulty } from './difficulty'
 import type { WeatherPick } from './weather'
 
-export type Road = 'free' | 'daily'
+export type Road = 'free' | 'daily' | 'romp'
 export interface RunRecord {
   v: 1
   id: string

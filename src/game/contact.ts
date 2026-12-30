@@ -46,12 +46,12 @@ export function collide(sim: Sim) {
       if (sim.dead) return
       continue
     }
-    if (touch && tail && gap < 0 && !(sim.boosting && o.kind !== 'truck')) {
+    if (touch && tail && gap < 0 && !(sim.boosting && (o.kind !== 'truck' || sim.rules.free))) {
       sweep(sim, o, -gap)
       continue
     }
     if (!o.rival && touch && gap < wide - 0.12) {
-      const can = sim.boosting && (o.kind !== 'truck' || heavy > 0)
+      const can = sim.boosting && (o.kind !== 'truck' || heavy > 0 || sim.rules.free)
       if (can || (sim.invulnerable > 0 && o.kind !== 'truck')) {
         smash(sim, o, can && !sim.safe, burst, heavy)
         continue
@@ -113,16 +113,17 @@ function sweep(sim: Sim, o: Vehicle, deep: number) {
 
 /** 撞飞；by 是谁撞的，默认是你。 */
 export function launch(sim: Sim, o: Vehicle, by: { x: number; v: number } = sim) {
-  const side = Math.sign(o.x - by.x) || 1
+  const side = Math.sign(o.x - by.x) || 1,
+    slow = o.kind === 'truck' && !sim.rules.free // 无限氮气里货车撞得多，往前飞远，别糊在镜头上
   o.fly = {
     vx: side * (5 + sim.rng() * 6),
-    vy: o.kind === 'truck' ? 6 : 9 + sim.rng() * 4,
+    vy: slow ? 6 : 9 + sim.rng() * 4,
     y: 0,
     spin: side * (3 + sim.rng() * 4),
     rot: 0,
     t: 0,
   }
-  o.v = by.v * (o.kind === 'truck' ? 0.75 : 1.05)
+  o.v = by.v * (slow ? 0.75 : 1.05)
 }
 function smash(sim: Sim, o: Vehicle, scored: boolean, burst: number, heavy: number) {
   launch(sim, o)
@@ -249,8 +250,8 @@ function hit(sim: Sim, o: Vehicle, soft = false) {
           : sim.time - sim.cutAt < 1.5
             ? 'cut'
             : 'plain',
-    kept = truck && boosting && sim.rules.keep
-  sim.armor--
+    kept = sim.rules.free || (truck && boosting && sim.rules.keep)
+  if (!sim.rules.free) sim.armor--
   sim.invulnerable = CFG.car.invulnerable
   sim.hurtUntil = sim.time + CFG.car.invulnerable
   sim.boosting = false

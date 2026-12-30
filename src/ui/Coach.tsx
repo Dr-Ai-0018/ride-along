@@ -25,7 +25,7 @@ const learn = (id: Lesson) => {
 }
 /** 边开边教：到了用得上的那一刻才说一句，做到了就不再出现。 */
 export function Coach() {
-  const { hud, phase, banner, autoGas, lesson } = useGame(),
+  const { hud, phase, banner, autoGas, lesson, road } = useGame(),
     keys = useKeys((s) => s.keys),
     touch = REST === 1,
     [, redraw] = useState(0)
@@ -77,7 +77,9 @@ export function Coach() {
       `按住${touch ? '冲刺' : ` ${keyName(keys.boost)} `}喷氮气，小车直接撞飞`,
     ],
   ]
-  const now = say.find(([id, on]) => on && !taught.has(id))
+  const now = say.find(
+    ([id, on]) => on && !taught.has(id) && (road !== 'romp' || id === 'boost' || id === 'drift'), // 无限氮气不用教攒氮气、躲沙暴
+  )
   return now ? (
     <p className={banner ? 'coach under' : 'coach'} key={now[0]}>
       {now[2]}

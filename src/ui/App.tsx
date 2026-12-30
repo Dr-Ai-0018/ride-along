@@ -109,7 +109,7 @@ function brag(r: Result, road: string) {
   const t = new Date(),
     tier = CFG.tiers[tierOf(r.combo) - 1]?.title
   return [
-    `《捎我一程》${road === 'daily' ? `今日之路 ${t.getMonth() + 1}月${t.getDate()}日` : `自由行驶 ${DIFFICULTY[r.level].name}`}`,
+    `《捎我一程》${road === 'daily' ? `今日之路 ${t.getMonth() + 1}月${t.getDate()}日` : road === 'romp' ? '无限氮气' : `自由行驶 ${DIFFICULTY[r.level].name}`}`,
     `${num(r.kept)} 分，最高 ${r.combo} 连${tier ? `（${tier}）` : ''}，赢过 ${r.beaten} 个对手`,
     `${endOf(r)}${r.sawSunrise ? '，看到了日出' : ''}`,
   ].join('\n')
@@ -141,13 +141,16 @@ function Over({ say }: { say: () => void }) {
           : r.reason === 'clear'
             ? '跑完全程，奖励 ×1.5。'
             : `开完 ${r.days} 段后下了高速。`}
-        {r.best > r.kept && ` 离最好成绩还差 ${num(r.best - r.kept)}。`}
-        {r.ahead !== null &&
+        {!r.trial && r.best > r.kept && ` 离最好成绩还差 ${num(r.best - r.kept)}。`}
+        {!r.trial &&
+          r.ahead !== null &&
           r.ahead !== 0 &&
           ` 比上一把${r.ahead > 0 ? '多' : '少'} ${num(Math.abs(r.ahead))}。`}
       </p>
       <button className="record-rank" onClick={() => showRecords(true)}>
-        {r.trial ? '轮胎试车版，这把不记成绩' : `${DIFFICULTY[r.level].name}难度，结算时本机第 ${r.rank} 名`}
+        {r.trial
+          ? `${road === 'romp' ? '无限氮气' : '轮胎试车版'}，这把不记成绩`
+          : `${DIFFICULTY[r.level].name}难度，结算时本机第 ${r.rank} 名`}
         {r.improvements.length > 0 &&
           ` · 新纪录　${r.improvements.slice(0, 3).join('、')}${r.improvements.length > 3 ? ` 等 ${r.improvements.length} 项` : ''}`}
         {!r.saved && !r.trial && ' · 仅本次有效'}
@@ -176,8 +179,8 @@ function Over({ say }: { say: () => void }) {
       </p>
       <p className="sum">
         路上 {num(r.raw)}
-        {r.reason !== 'exit' && ` × ${r.reason === 'clear' ? '通关 1.5' : '没到站 0.35'}`} ×{' '}
-        {DIFFICULTY[r.level].name} {DIFFICULTY[r.level].rate}
+        {r.reason !== 'exit' && ` × ${r.reason === 'clear' ? '通关 1.5' : '没到站 0.35'}`}
+        {road !== 'romp' && ` × ${DIFFICULTY[r.level].name} ${DIFFICULTY[r.level].rate}`}
         {r.hands !== 1 && ` × 操作 ${Math.round(r.hands * 100) / 100}`}
       </p>
       <p className="sum">

@@ -1,5 +1,5 @@
 import { useRecords } from './records'
-import { DIFFICULTY, isDifficulty, levelOf, type Difficulty } from './game/difficulty'
+import { DIFFICULTY, ROMP, isDifficulty, levelOf, type Difficulty } from './game/difficulty'
 import {
   placement,
   completed,
@@ -420,7 +420,7 @@ export function startRun(road: Road = 'free') {
   live.sim = daily ? todayRoad() : newRoad(notes)
   if (daily) live.sim.startDay(0)
   else fit(live.sim)
-  live.sim.rules = DIFFICULTY[playing()]
+  live.sim.rules = rulesOf(road)
   live.sim.ease = get().ease
   live.sim.tyre = trying()
   live.flame = '#6fd3ff'
@@ -533,7 +533,7 @@ function enterDay(o: Offer | null) {
   // 选人背景也在跑模拟，今日之路从干净的起点发车。
   const daily = get().road === 'daily'
   if (daily && phase === 'pick') live.sim = todayRoad()
-  live.sim.rules = DIFFICULTY[playing()]
+  live.sim.rules = rulesOf(get().road)
   live.sim.ease = get().ease
   live.sim.tyre = trying()
   live.sim.setPassengers(next)
@@ -602,7 +602,7 @@ function finish(reason: Result['reason']) {
     last = same?.score ?? null,
     previous = bestAt(playing(), runs)
   const { rank, record, improvements } = placement(run, runs, previous, c.far),
-    trial = s.tyre // 试车版手感不同，不进里程册，也不算成就
+    trial = s.tyre || s.rules.free // 试车版和无限氮气不进里程册，也不算成就
   if (!trial) add(run)
   const { saved, medals: after } = useRecords.getState(),
     best = trial ? previous : Math.max(previous, kept)
@@ -707,6 +707,8 @@ export const toMenu = () => {
 }
 /** 这一把按哪档算。 */
 export const playing = (): Difficulty => (get().road === 'daily' ? 'normal' : get().level)
+const rulesOf = (road: Road) =>
+  road === 'romp' ? ROMP : DIFFICULTY[road === 'daily' ? 'normal' : get().level]
 export const setLevel = (level: Difficulty) => {
   save('nc:level', level)
   set({ level })
@@ -719,7 +721,7 @@ export const setAutoGas = (autoGas: boolean) => {
   letGo()
 }
 /** 这一把是不是试车版；今日之路不参加，所有人手感一样。 */
-export const trying = () => get().tyre && get().road !== 'daily'
+export const trying = () => get().tyre && get().road === 'free'
 export const setTyre = (tyre: boolean) => {
   save('nc:tyre', tyre)
   live.sim.tyre = tyre
@@ -772,7 +774,7 @@ export const toggleMute = () => {
 }
 /** 试玩用：假装某个朋友刚发了一次请求。 */
 export function simulateRequest(m: Member) {
-  if (get().road === 'free' && get().phase === 'run' && !get().paused) {
+  if (get().road !== 'daily' && get().phase === 'run' && !get().paused) {
     live.sim.liveRequest(m)
     popup({ text: `${m.name} 刚发了请求，正在追上来`, tone: 'friend', side: 0, color: m.color })
   }

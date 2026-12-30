@@ -34,6 +34,7 @@ export interface Rules {
   /** 两次出招之间至少隔几秒，给你喘口气。 */ lull: number
   /** 甩掉一拨后，隔多久来下一拨，按普通档的几成算。 */ rest: number
   /** 堵在前面的会不会故意急刹。 */ brake: boolean
+  /** 解压用：氮气喷不完，货车也能撞飞，车撞不坏，沙暴不追。 */ free: boolean
 }
 
 const normal: Rules = {
@@ -66,6 +67,7 @@ const normal: Rules = {
   gas: 1,
   brake: true,
   stop: 'safe',
+  free: false,
 }
 export const DIFFICULTY: Record<Difficulty, Rules> = {
   kids: {
@@ -166,6 +168,16 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     rest: 0.5,
     stop: 'live',
   },
+}
+/** 无限氮气：首页单独一个入口，不在六档里，也不记成绩。 */
+export const ROMP: Rules = {
+  ...DIFFICULTY.kids,
+  name: '无限氮气',
+  how: '氮气喷不完，撞不坏',
+  rate: 1,
+  traffic: 3,
+  truck: 0.17,
+  free: true,
 }
 /** 油门怎么踩；自动巡航的没有这句。 */
 export const pedalOf = (r: Rules) =>
