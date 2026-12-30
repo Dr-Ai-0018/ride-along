@@ -4,7 +4,7 @@ import { LEVELS, QUALITY, frameStats, usePerf } from './perf'
 import { digest, taped } from './tape'
 import { GEARBOX, REST, endOf, live, useGame } from './session'
 
-export const VERSION = '第三十三版'
+export const VERSION = '第三十四版'
 /** 报错里可能带本机路径和网址，发群里之前去掉。 */
 export const scrubError = (s: string) =>
   s

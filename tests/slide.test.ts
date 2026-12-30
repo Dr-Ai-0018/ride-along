@@ -74,3 +74,47 @@ test('地狱对手白攒的氮气比极难少，仍比普通多', () => {
   expect(DIFFICULTY.hell.gas).toBeGreaterThan(DIFFICULTY.normal.gas)
   expect(CFG.rival.slide.keep).toBeLessThan(1)
 })
+
+test('你刹停时，前面的对手自己开走，也不会慢着车横过来', () => {
+  for (const act of [4, 3]) {
+    const sim = new Sim(demoUsage(), 11, [], 3)
+    sim.rules = { ...DIFFICULTY.hell, foes: 0 }
+    sim.brain = { every: 0.1, choose: () => [act, 0] }
+    sim.setPassengers([])
+    sim.startDay(0, true)
+    sim.turns = [{ s: sim.s + 100, len: 3000, k: 0.005 }] as typeof sim.turns
+    sim.rivalAt = sim.s
+    sim.rivalsLeft = 1
+    let slow = 99,
+      far = 0,
+      t = 0
+    for (let i = 0; i < 60 * 14; i++) {
+      sim.armor = 9
+      sim.storm = 180
+      const foe = sim.vehicles.find((o) => o.rival)
+      sim.vehicles = foe ? [foe] : []
+      if (foe?.rival) {
+        const r = foe.rival
+        if (!t++) {
+          sim.v = foe.v = 60
+          foe.s = sim.s + 25
+          foe.x = sim.x + 4
+          r.state = 'race'
+          r.ahead = false
+          r.finish = sim.s + 3000
+        }
+        r.itch = 9
+        r.move = null
+        if (t > 60) sim.v = 8
+        slow = Math.min(slow, foe.v)
+        far = Math.max(far, foe.s - sim.s)
+        if (r.drift) expect(foe.v).toBeGreaterThan(CFG.rival.slide.min - 5)
+      }
+      sim.step(1 / 60, { steer: 0, throttle: t > 60 ? 0 : 1, boost: false })
+      sim.drain()
+    }
+    expect(t).toBeGreaterThan(120)
+    expect(slow).toBeGreaterThan(CFG.rival.wait - 2)
+    expect(far).toBeGreaterThan(150)
+  }
+})

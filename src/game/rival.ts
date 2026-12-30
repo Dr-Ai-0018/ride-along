@@ -324,17 +324,21 @@ export function driveRival(sim: Sim, dt: number) {
         (bendy ? CFG.turn.rival * (1.15 - r.corner * 0.9) * (drifts ? 1 - R.slide.keep : 1) : 0),
       flat = 200
     r.out = r.drift && !bendy ? R.slide.out : Math.max(0, r.out - dt)
-    r.drift = drifts && bendy && !r.boosting && Math.abs(k) > 0.0035 && o.v > CFG.drift.min ? Math.sign(k) : 0
+    // 开得够快才漂得起来，收着油等人的时候老实拐弯。
+    const quick = o.v > Math.max(R.slide.min, engine * 0.8) - (r.drift ? 4 : 0)
+    r.drift = drifts && bendy && !r.boosting && Math.abs(k) > 0.0035 && quick ? Math.sign(k) : 0
     if (r.drift) r.nitro = Math.min(100, r.nitro + sim.rules.slide * (0.5 + r.corner * 0.5) * dt)
     let want = lead > 45 ? engine - 7 : engine
     // 高难度的冲到前面不急着跑远，收着油等你，快到终点再全力冲。
     const hard = sim.rules.graze > 0,
       linger = hard && !mind && r.state === 'race' && lead > 18 && r.finish - o.s > 260
-    if (linger) want = clamp(sim.v - 5, 30, engine)
+    // 在你前面时最多收到这么慢，你停下来他就自己走了，不陪着你原地磨。
+    const floor = hard && lead > 6 ? Math.min(engine, R.wait) : 24
+    if (linger) want = clamp(sim.v - 5, floor, engine)
     if (mind && r.stun <= 0 && (!post || mind.act === 'evade'))
       want = mind.gas ? flat : post ? clamp(o.v, 24, engine) : engine
     else if (post && !r.ahead && r.stun <= 0 && Math.abs(lead) < 60 && r.state !== 'done')
-      want = Math.max(24, sim.v - (lead - postLead(sim, o, post)) * 1.6)
+      want = Math.max(floor, sim.v - (lead - postLead(sim, o, post)) * 1.6)
     else if (r.state === 'chase') {
       // 同伙还在前面等着，就先远远跟着，等你开到他跟前再一起上。
       const mate = sim.vehicles.some((q) => q !== o && q.rival?.ahead && !q.fly)
