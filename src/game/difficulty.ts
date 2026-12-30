@@ -117,7 +117,7 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     ...normal,
     name: '极难',
     rate: 2.8,
-    how: '车况 2 格，过站不修车；对手成对来，左右包夹、前后夹击，会擦车攒氮气',
+    how: '车况 2 格，过站不修车；对手成对来，左右包夹、前后夹击，能撞飞挡路的车，撞翻他多给一格车况',
     armor: 2,
     traffic: 1.16,
     truck: 0.2,
@@ -137,6 +137,9 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     graze: 0.7,
     gone: 230,
     rest: 0.8,
+    ram: true,
+    bonus: 1,
+    lull: 3,
     stop: 'live',
   },
   hell: {

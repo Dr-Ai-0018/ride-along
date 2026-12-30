@@ -210,12 +210,15 @@ describe('地狱的对手撞得开路', () => {
     expect(run('hell', 'car', 90).bash).toBeGreaterThan(0)
     expect(run('hell', 'car', 90).spent).toBe(true)
     expect(run('hell', 'truck', 90).bash).toBe(0)
-    expect(run('extreme', 'car', 90).bash).toBe(0)
+    expect(run('extreme', 'car', 90).bash).toBeGreaterThan(0)
+    expect(run('extreme', 'truck', 90).bash).toBe(0)
+    expect(run('hard', 'car', 90).bash).toBe(0)
   })
-  it('撞翻对手多一格车况，最多两格；别的难度不超上限', () => {
+  it('撞翻对手多一格车况，极难和地狱才有；别的难度不超上限', () => {
     for (const [level, most] of [
       ['hell', 2],
-      ['extreme', 2],
+      ['extreme', 3],
+      ['hard', DIFFICULTY.hard.armor],
       ['normal', 3],
     ] as const) {
       const s = pair(level)
