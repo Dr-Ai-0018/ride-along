@@ -5,7 +5,7 @@ import { sound } from '../audio'
 import { DIFFICULTY } from '../game/difficulty'
 import { bestAt, type Road } from '../game/stats'
 import { useRecords } from '../records'
-import { GearboxPick, HelpPick, LevelPick, SkyPick, TyrePick, VehiclePick } from './KeyPanel'
+import { BrainPick, GearboxPick, HelpPick, LevelPick, SkyPick, TyrePick, VehiclePick } from './KeyPanel'
 import { QualityPick } from './Say'
 import { keyName, useKeys } from './keys'
 import './home.css'
@@ -121,6 +121,7 @@ export function Tune({ onClose, openKeys }: { onClose: () => void; openKeys: () 
       <VehiclePick />
       <GearboxPick />
       <TyrePick />
+      <BrainPick />
       <SkyPick />
       <QualityPick />
       <dl className="keys">

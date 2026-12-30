@@ -967,6 +967,29 @@ h2 {
   font-weight: 600;
   border-color: var(--warm);
 }
+.gearbox label {
+  position: relative;
+  padding: 6px 0;
+  color: var(--ink3);
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.gearbox label.on {
+  color: var(--ink);
+  font-weight: 600;
+  border-color: var(--warm);
+}
+.gearbox label:focus-within {
+  outline: 2px solid var(--warm);
+  outline-offset: 3px;
+}
+.gearbox label input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  font-size: 0;
+  cursor: pointer;
+}
 .gearbox span {
   color: var(--ink3);
   font-size: 13px;
@@ -975,6 +998,7 @@ h2 {
 .help + .gearbox,
 .tyre + .gearbox,
 .gearbox + .tyre,
+.gearbox.brain,
 .vehicle + .gearbox,
 .gearbox.sky {
   margin-top: 10px;

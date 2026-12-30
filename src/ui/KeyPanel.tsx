@@ -7,6 +7,8 @@ import {
   setAutoGas,
   setEase,
   setTyre,
+  installBrain,
+  removeBrain,
   setLevel,
   setVehicle,
   setGearbox,
@@ -70,6 +72,41 @@ export function TyrePick() {
       </button>
       <span>
         {tyre ? '急弯踩满油会推出去，松油车头收回来；雨雪给油太猛会甩尾。不记成绩' : '一直以来的手感'}
+      </span>
+    </div>
+  )
+}
+
+/** 装练好的对手脑子，做训练的人用：网址后面加 #train 才看得见，装了就一直看得见，好卸掉。 */
+export function BrainPick() {
+  const { brain, level } = useGame(),
+    [wrong, setWrong] = useState<string | null>(null)
+  if (!brain && location.hash !== '#train') return null
+  return (
+    <div className="gearbox brain" role="group" aria-label="对手脑子">
+      <button aria-pressed={!brain} onClick={removeBrain}>
+        自带的对手
+      </button>
+      <label className={brain ? 'on' : ''}>
+        {brain ? '换一份脑子' : '装练好的脑子'}
+        <input
+          type="file"
+          accept=".json,application/json"
+          onChange={async (e) => {
+            const input = e.currentTarget,
+              file = input.files?.[0]
+            if (!file) return
+            setWrong(file.size > 4_000_000 ? '文件太大了' : installBrain(await file.text()))
+            input.value = ''
+          }}
+        />
+      </label>
+      <span role="status">
+        {wrong
+          ? `没装上：${wrong}`
+          : brain
+            ? `${brain.name || '没起名的脑子'}，下一把生效，不记成绩${DIFFICULTY[level].tame ? '。这个难度的对手不撞人，用不上' : ''}`
+            : '从文件装，下一把生效，不记成绩'}
       </span>
     </div>
   )

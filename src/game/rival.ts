@@ -1,3 +1,4 @@
+import { ACTS, allowed, placed } from './brain'
 import { launch } from './contact'
 import { CFG, ROAD_HALF, laneX } from './config'
 import { STRETCH } from './stretch'
@@ -47,6 +48,7 @@ export function makeRival(sim: Sim): Rival {
     plan: null,
     tried: 0,
     post: null,
+    mind: null,
   }
 }
 
@@ -97,12 +99,6 @@ function choose(sim: Sim, r: Rival): Plan {
   return (list.find(([, w]) => (n -= w) <= 0) ?? list[0]!)[0]
 }
 
-/** 你这条道上，前面 near 到 far 米有没有车。 */
-const stuck = (sim: Sim, near: number, far: number) =>
-  sim.vehicles.some(
-    (q) => !q.rival && !q.fly && q.s > sim.s + near && q.s < sim.s + far && Math.abs(q.x - sim.x) < 2,
-  )
-
 /** 动手：先占位置，再作势，再扑。作势那一下就是给你躲的时间。 */
 function attack(sim: Sim, o: Vehicle, r: Rival, dt: number, lead: number) {
   const m = r.move,
@@ -124,6 +120,7 @@ function attack(sim: Sim, o: Vehicle, r: Rival, dt: number, lead: number) {
     }
     return
   }
+  if (sim.brain && !sim.rules.tame) return think(sim, o, r, dt, lead)
   const team = !!sim.team && !!r.post
   if (!team) r.post = null
   if (sim.rules.tame || team) return
@@ -146,31 +143,64 @@ function attack(sim: Sim, o: Vehicle, r: Rival, dt: number, lead: number) {
     r.plan = null
     return
   }
-  const wide = sim.x - o.x,
-    plan = r.plan,
-    flank = plan === 'side' || plan === 'wall',
-    own = Math.sign(-wide) || 1,
-    // 贴着护栏那侧没地方，就换另一侧。
-    side = Math.abs(sim.x + own * 3.2) < ROAD_HALF - 0.9 ? own : -own
-  r.post = { side: flank ? side : 0, lead: plan === 'block' ? 13 : plan === 'rear' ? -14 : 0 }
-  if (r.itch > 0 || sim.invulnerable > 0 || sim.inTunnel || sim.time < sim.lullAt) return
+  r.post = postFor(sim, o, r.plan)
   // 一次只许一个人动手，免得躲了这个撞那个。
-  if (sim.vehicles.some((q) => q !== o && !q.fly && q.rival?.move)) return
+  if (r.itch <= 0 && allowed(sim, o)) strike(sim, o, r, r.plan)
+}
+/** 出这一招之前该站哪。 */
+function postFor(sim: Sim, o: Vehicle, plan: Plan): NonNullable<Rival['post']> {
+  const flank = plan === 'side' || plan === 'wall'
+  return { side: flank ? sideOf(sim, o) : 0, lead: plan === 'block' ? 13 : plan === 'rear' ? -14 : 0 }
+}
+/** 就近的那一侧；贴着护栏那侧没地方，就换另一侧。 */
+function sideOf(sim: Sim, o: Vehicle) {
+  const own = Math.sign(o.x - sim.x) || 1
+  return Math.abs(sim.x + own * 3.2) < ROAD_HALF - 0.9 ? own : -own
+}
+/** 站好了就开始作势。 */
+function strike(sim: Sim, o: Vehicle, r: Rival, plan: Plan) {
+  if (!placed(sim, o, plan)) return
   const wind = 0.62 - Math.min(1, sim.pace / 6) * 0.2,
-    near = Math.abs(lead) < 3.4 && Math.abs(wide) > 2.1 && Math.abs(wide) < 5.6,
-    dir = Math.sign(wide)
-  if (plan === 'side' && near) r.move = { kind: 'side', wind, go: 0.75, dir }
-  else if (plan === 'wall' && near && stuck(sim, 25, 110)) r.move = { kind: 'wall', wind: 0.4, go: 2.2, dir }
-  else if (plan === 'rear' && lead < -7 && lead > -24 && Math.abs(wide) < 2.2 && r.nitro > 40)
-    r.move = { kind: 'rear', wind: wind + 0.15, go: 1.3, dir: 0 }
-  else if (plan === 'block' && lead > 8 && lead < 26 && Math.abs(wide) < 1.8 && !stuck(sim, 4, lead + 30))
-    r.move = { kind: 'block', wind: B.block, go: 0.9, dir: 0 }
-  else return
+    dir = Math.sign(sim.x - o.x)
+  if (plan === 'side') r.move = { kind: 'side', wind, go: 0.75, dir }
+  else if (plan === 'wall') r.move = { kind: 'wall', wind: 0.4, go: 2.2, dir }
+  else if (plan === 'rear') r.move = { kind: 'rear', wind: wind + 0.15, go: 1.3, dir: 0 }
+  else r.move = { kind: 'block', wind: CFG.rival.block, go: 0.9, dir: 0 }
   sim.lastPlan = plan
   r.plan = r.post = null
   if (plan === 'side' || plan === 'rear')
     sim.events.push({ type: 'windup', side: plan === 'side' ? -dir : 0, what: plan })
   else sim.events.push({ type: 'crowd', what: plan, side: plan === 'wall' ? -dir : 0 })
+}
+
+/** 装了脑子的：隔一会儿想一次，想好了照着站位、出招。 */
+function think(sim: Sim, o: Vehicle, r: Rival, dt: number, lead: number) {
+  r.plan = null
+  if (r.state !== 'race' || !sim.merged) {
+    r.post = null
+    return
+  }
+  const m = (r.mind ??= { act: 'run', gas: false, at: 0, calm: 3 })
+  m.calm = sim.boosting ? 0 : m.calm + dt
+  if (sim.time >= m.at) {
+    m.at = sim.time + sim.brain!.every - 1e-6
+    const [act, gas] = sim.brain!.choose(sim, o)
+    m.act = ACTS[act] ?? 'run'
+    m.gas = gas > 0
+  }
+  const { act } = m
+  if (act === 'team') {
+    if (!sim.team) r.post = null // 站哪由 pincer.ts 安排
+    return
+  }
+  if (r.stun > 0 || act === 'run') r.post = null
+  else if (act === 'left' || act === 'right') r.post = { side: act === 'left' ? -1 : 1, lead: 0 }
+  else if (act === 'front' || act === 'back') r.post = { side: 0, lead: act === 'front' ? 13 : -14 }
+  else if (act === 'evade') r.post = { side: sideOf(sim, o), lead: clamp(lead, -20, 20) }
+  else {
+    r.post = postFor(sim, o, act)
+    if (allowed(sim, o)) strike(sim, o, r, act)
+  }
 }
 
 /** 占位置时该开到哪：要去你前面或后面，先走旁边那条道过去，再并进来。 */
@@ -221,11 +251,17 @@ export function driveRival(sim: Sim, dt: number) {
     attack(sim, o, r, dt, lead)
     const m = r.move,
       post = r.post,
+      mind = sim.brain && r.state === 'race' && !m ? r.mind : null,
       rear = m?.kind === 'rear' && m.wind <= 0,
       braking = m?.kind === 'block' && m.wind <= 0,
       // 喷着氮气能撞飞小车，货车和别的对手不行；气不够就老实绕。
       soft = (q: Vehicle) =>
-        sim.rules.ram && !q.rival && q.kind !== 'truck' && r.stun <= 0 && r.nitro > (r.boosting ? 1 : 22),
+        sim.rules.ram &&
+        (!mind || mind.gas) &&
+        !q.rival &&
+        q.kind !== 'truck' &&
+        r.stun <= 0 &&
+        r.nitro > (r.boosting ? 1 : 22),
       room = (x: number) => {
         let d = 90
         for (const q of sim.vehicles)
@@ -282,9 +318,11 @@ export function driveRival(sim: Sim, dt: number) {
     let want = lead > 45 ? engine - 7 : engine
     // 高难度的冲到前面不急着跑远，收着油等你，快到终点再全力冲。
     const hard = sim.rules.graze > 0,
-      linger = hard && r.state === 'race' && lead > 18 && r.finish - o.s > 260
+      linger = hard && !mind && r.state === 'race' && lead > 18 && r.finish - o.s > 260
     if (linger) want = clamp(sim.v - 5, 30, engine)
-    if (post && !r.ahead && r.stun <= 0 && Math.abs(lead) < 60 && r.state !== 'done')
+    if (mind && r.stun <= 0 && (!post || mind.act === 'evade'))
+      want = mind.gas ? flat : post ? clamp(o.v, 24, engine) : engine
+    else if (post && !r.ahead && r.stun <= 0 && Math.abs(lead) < 60 && r.state !== 'done')
       want = Math.max(24, sim.v - (lead - postLead(sim, o, post)) * 1.6)
     else if (r.state === 'chase') {
       // 同伙还在前面等着，就先远远跟着，等你开到他跟前再一起上。
@@ -304,6 +342,7 @@ export function driveRival(sim: Sim, dt: number) {
     else if (!linger && (r.boosting || (lead < 3 && r.nitro > 45))) want = lead > 22 ? engine : flat
     if (r.stun > 0) want = Math.min(want, Math.max(20, sim.v - 12))
     if (open < 12) want = Math.min(want, o.v - 10)
+    if (mind && !mind.gas) want = Math.min(want, engine)
 
     // 挡路的小车就在眼前，喷着撞过去。
     const plough = sim.vehicles.some(

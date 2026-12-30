@@ -11,7 +11,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build": "vite build",
-    "build:station": "vite build --config vite.station.config.ts"
+    "build:station": "vite build --config vite.station.config.ts",
+    "build:train": "vite build --config train/vite.config.ts"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.0",

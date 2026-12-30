@@ -7,7 +7,7 @@ import type { WeatherPick } from '../src/game/weather'
 import { SIZE, type GameEvent } from '../src/game/types'
 import { assignHabits, demoUsage } from '../src/game/usage'
 
-/** 会犯错的机器人：每隔 react 秒才看一次路，用来粗略模拟不同水平的人。 */
+/** 开一局到底；机器人怎么开见 driveBot。 */
 export function playBot(
   seed: number,
   react: number,
@@ -19,16 +19,32 @@ export function playBot(
   /** 想数点什么就从这里听。 */
   hear: (e: GameEvent, sim: Sim) => void = () => {},
 ) {
-  const usage = demoUsage(),
-    habits = assignHabits(usage.friends),
-    r = makeRng(seed + 5),
-    sim = new Sim(usage, seed)
+  const sim = new Sim(demoUsage(), seed)
   sim.vehicle = vehicle
   sim.rules = DIFFICULTY[level]
   sim.weatherPick = weather
+  const run = driveBot(sim, seed, react, useNitro, drifts)
+  for (;;) {
+    const { done, value } = run.next()
+    if (done) return { sim, days: value }
+    for (const e of value) hear(e, sim)
+  }
+}
+/** 会犯错的机器人：每隔 react 秒才看一次路，用来粗略模拟不同水平的人。每走 1/60 秒停一下，把这一步的事交出来。 */
+export function* driveBot(
+  sim: Sim,
+  seed: number,
+  react: number,
+  useNitro = true,
+  drifts = react < 0.5,
+  /** 从第几段开始，0 是第一段。 */ from = 0,
+): Generator<GameEvent[], number> {
+  const usage = demoUsage(),
+    habits = assignHabits(usage.friends),
+    r = makeRng(seed + 5)
   const roster: Passenger[] = usage.friends.map((m) => ({ member: m, habit: habits.get(m.id)!, level: 1 }))
   let seated: Passenger[] = [],
-    day = 0,
+    day = from,
     days = 0,
     think = 0,
     tx = sim.x,
@@ -43,7 +59,7 @@ export function playBot(
     sim.setPassengers(seated)
   }
   pick()
-  sim.startDay(0, true)
+  sim.startDay(from, true)
   for (let i = 0; i < 60 * 900 && !sim.dead; i++) {
     think -= 1 / 60
     if (think <= 0) {
@@ -109,8 +125,9 @@ export function playBot(
               : 0,
       boost: boost && sim.time > squeezed.until,
     })
-    for (const e of sim.drain()) {
-      hear(e, sim)
+    const events = sim.drain()
+    yield events
+    for (const e of events) {
       if (e.type === 'windup')
         alarm = { at: sim.time + react * (0.7 + r() * 0.6), until: sim.time + 1.25, side: e.side }
       if (e.type === 'box')
@@ -118,12 +135,12 @@ export function playBot(
       if (e.type === 'pincer') squeezed = { at: sim.time + react * (0.7 + r() * 0.6), until: sim.time + 1.5 }
       if (e.type === 'dayEnd') {
         days++
-        if (++day >= CFG.day.count) return { sim, days }
+        if (++day >= CFG.day.count) return days
         pick()
         for (let k = 0; k < 90; k++) sim.glide(1 / 60)
         sim.startDay(day, 'roll')
       }
     }
   }
-  return { sim, days }
+  return days
 }

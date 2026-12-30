@@ -1,3 +1,4 @@
+import type { Mind } from './brain'
 import type { Weather } from './weather'
 import type { Member } from './usage'
 
@@ -64,6 +65,7 @@ export interface Rival {
   post: null | { side: number; lead: number }
   /** 被撞出去的横向速度。 */
   push: number
+  /** 装了脑子时它在想什么，见 brain.ts。 */ mind: Mind | null
 }
 /** 单个对手的招：别车、从后面顶、堵在前面急刹、有车挡着时贴住你不让变道。 */
 export type Plan = 'side' | 'rear' | 'block' | 'wall'

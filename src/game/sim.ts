@@ -23,6 +23,7 @@ import { shift } from './gearbox'
 import { drive, settleYaw } from './driving'
 import { pullOut, spawn, moveTraffic, type Flock } from './traffic'
 import { pincer } from './pincer'
+import type { Brain } from './brain'
 import { driveRival } from './rival'
 import { award, bank, emptyLedger, total } from './scoring'
 import { collide } from './contact'
@@ -109,6 +110,7 @@ export class Sim {
   tailAt = 0
   /** 入弯减速辅助开没开。 */ ease = false
   /** 油门踩下去多深，只有要自己踩油门的难度用。 */ pedal = 0
+  /** 对手的脑子；没装就按 rival.ts 里写好的来。 */ brain: Brain | null = null
   /** 这一局的难度。 */ rules: Rules = DIFFICULTY.normal
   /** 氮气上次烧完的时刻、上一步按没按氮气。 */ spentAt = -9
   asked = false

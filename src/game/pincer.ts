@@ -51,6 +51,8 @@ export function pincer(sim: Sim) {
     [p, q] = foes
   if (p && q && p.rival.move?.team && q.rival.move?.team) return meet(sim, p, q)
   if (foes.length !== 2) return stop(sim, foes)
+  // 装了脑子的，两个人都想一起上才商量
+  if (sim.brain && foes.some((o) => o.rival.mind?.act !== 'team')) return stop(sim, foes)
   if (foes.some((o) => o.rival.ahead)) {
     sim.pincerAt = sim.time // 人还没到齐，到齐了马上商量
     return stop(sim, foes)

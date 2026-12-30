@@ -1,4 +1,5 @@
 import { useRecords } from './records'
+import { checkBrain, netBrain, type BrainFile } from './game/brain'
 import { DIFFICULTY, ROMP, isDifficulty, levelOf, type Difficulty } from './game/difficulty'
 import {
   placement,
@@ -120,6 +121,7 @@ interface State {
   /** 自动油门：松手也一直踩着，刹车时才松。 */ autoGas: boolean
   /** 入弯减速：急弯前替你收油点刹。 */ ease: boolean
   /** 轮胎试车版，不记成绩。 */ tyre: boolean
+  /** 从文件装的对手脑子，不记成绩；没装是 null。 */ brain: BrainFile | null
   road: Road
   /** 正在上新手教程：第几步、说什么、按哪几个键。 */ lesson: null | {
     at: number
@@ -279,6 +281,10 @@ function todayRoad() {
   s.vehicle = get().vehicle
   return s
 }
+const savedBrain = () => {
+  const f = load<BrainFile | null>('nc:brain', null)
+  return f && !checkBrain(f) ? f : null
+}
 const savedGearbox = load<string>('nc:gearbox', 'auto')
 /** 第一次来的从简单开始，开过的还是原来的手感。 */
 const firstLevel = (): Difficulty => {
@@ -297,6 +303,7 @@ export const useGame = create<State>(() => ({
   autoGas: load<boolean>('nc:autogas', TOUCH) === true,
   ease: load<boolean>('nc:ease', false) === true,
   tyre: load<boolean>('nc:tyre', false) === true,
+  brain: savedBrain(),
   vehicle: load<string>('nc:vehicle', 'fuel') === 'electric' ? 'electric' : 'fuel',
   gearbox: savedGearbox === 'manual' || savedGearbox === 'semi' ? savedGearbox : 'auto',
   weather: load<WeatherPick>('nc:weather', 'auto'),
@@ -536,6 +543,7 @@ function enterDay(o: Offer | null) {
   live.sim.rules = rulesOf(get().road)
   live.sim.ease = get().ease
   live.sim.tyre = trying()
+  live.sim.brain = brained() ? netBrain(get().brain!) : null
   live.sim.setPassengers(next)
   if (phase === 'pick') {
     live.sim.fresh()
@@ -602,7 +610,7 @@ function finish(reason: Result['reason']) {
     last = same?.score ?? null,
     previous = bestAt(playing(), runs)
   const { rank, record, improvements } = placement(run, runs, previous, c.far),
-    trial = s.tyre || s.rules.free // 试车版和无限氮气不进里程册，也不算成就
+    trial = s.tyre || s.rules.free || !!s.brain // 试车版、无限氮气和换了脑子的对手不进里程册，也不算成就
   if (!trial) add(run)
   const { saved, medals: after } = useRecords.getState(),
     best = trial ? previous : Math.max(previous, kept)
@@ -726,6 +734,26 @@ export const setTyre = (tyre: boolean) => {
   save('nc:tyre', tyre)
   live.sim.tyre = tyre
   set({ tyre })
+}
+/** 换了脑子的对手只在自由行驶、对手会撞人的难度里用。 */
+const brained = () => get().road === 'free' && !!get().brain && !DIFFICULTY[get().level].tame
+/** 装一份练好的脑子，下一把生效；文件不对就返回哪里不对。 */
+export function installBrain(text: string): string | null {
+  let f: BrainFile
+  try {
+    f = JSON.parse(text) as BrainFile
+  } catch {
+    return '不是 json 文件'
+  }
+  const wrong = checkBrain(f)
+  if (wrong) return wrong
+  save('nc:brain', f)
+  set({ brain: f })
+  return null
+}
+export const removeBrain = () => {
+  save('nc:brain', null)
+  set({ brain: null })
 }
 export const setEase = (ease: boolean) => {
   save('nc:ease', ease)

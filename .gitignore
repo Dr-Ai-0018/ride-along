@@ -45,3 +45,4 @@ coverage/
 *.tmp
 *.bak
 dist-station
+dist-train

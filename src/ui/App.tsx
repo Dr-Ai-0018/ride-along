@@ -149,7 +149,7 @@ function Over({ say }: { say: () => void }) {
       </p>
       <button className="record-rank" onClick={() => showRecords(true)}>
         {r.trial
-          ? `${road === 'romp' ? '无限氮气' : '轮胎试车版'}，这把不记成绩`
+          ? `${road === 'romp' ? '无限氮气' : live.sim.brain ? '换了脑子的对手' : '轮胎试车版'}，这把不记成绩`
           : `${DIFFICULTY[r.level].name}难度，结算时本机第 ${r.rank} 名`}
         {r.improvements.length > 0 &&
           ` · 新纪录　${r.improvements.slice(0, 3).join('、')}${r.improvements.length > 3 ? ` 等 ${r.improvements.length} 项` : ''}`}
