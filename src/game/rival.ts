@@ -44,6 +44,8 @@ export function makeRival(sim: Sim): Rival {
     itch: (3 + r() * 2 + Math.max(0, 1.5 - sim.day)) * sim.rules.itch, // 头两天的来得慢半拍
     move: null,
     push: 0,
+    drift: 0,
+    out: 0,
     ahead: false,
     plan: null,
     tried: 0,
@@ -313,8 +315,17 @@ export function driveRival(sim: Sim, dt: number) {
     // 想开多快由这一招定，能开多快由车定：极速、加速度、刹车和氮气跟你一样。
     const bendy = Math.abs(sim.turnAt(o.s + 20)) > 0.0035,
       open = rear || braking ? 90 : room(o.x),
-      engine = r.engine + today - (bendy ? CFG.turn.rival * (1.15 - r.corner * 0.9) : 0),
+      // 会漂的过急弯掉速少，漂着攒氮气，车头一摆正就喷；出招和被撞懵的时候漂不了。
+      k = sim.turnAt(o.s),
+      drifts = sim.rules.slide > 0 && !m && r.stun <= 0 && r.state !== 'done',
+      engine =
+        r.engine +
+        today -
+        (bendy ? CFG.turn.rival * (1.15 - r.corner * 0.9) * (drifts ? 1 - R.slide.keep : 1) : 0),
       flat = 200
+    r.out = r.drift && !bendy ? R.slide.out : Math.max(0, r.out - dt)
+    r.drift = drifts && bendy && !r.boosting && Math.abs(k) > 0.0035 && o.v > CFG.drift.min ? Math.sign(k) : 0
+    if (r.drift) r.nitro = Math.min(100, r.nitro + sim.rules.slide * (0.5 + r.corner * 0.5) * dt)
     let want = lead > 45 ? engine - 7 : engine
     // 高难度的冲到前面不急着跑远，收着油等你，快到终点再全力冲。
     const hard = sim.rules.graze > 0,
@@ -362,7 +373,11 @@ export function driveRival(sim: Sim, dt: number) {
       else if (!plough && (want <= engine || (!rear && (open < 26 || bendy)))) r.boosting = false
     } else {
       r.nitro = Math.min(100, r.nitro + (6 + r.gas * 10) * sim.rules.gas * dt)
-      if (want > engine + 2 && (rear || (r.nitro > 30 && open > 40 && !bendy))) r.boosting = r.nitro > 0
+      if (
+        want > engine + 2 &&
+        (rear || (r.nitro > (r.out > 0 ? 15 : 30) && open > (r.out > 0 ? 28 : 40) && !bendy))
+      )
+        r.boosting = r.nitro > 0
     }
     const reach = Math.min(want, r.boosting ? S.boost + today : engine),
       up = r.boosting ? 70 : o.v > S.fast + today ? S.top : S.accel

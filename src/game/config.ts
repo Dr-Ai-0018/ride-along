@@ -116,6 +116,8 @@ export const CFG = {
     side: 0.8,
     points2: 260,
     lunge: 9.5,
+    /** 漂移：急弯少掉几成速度，出弯多久内攒一点氮气就能喷，漂着被撞吃亏多少冲劲。 */
+    slide: { keep: 0.5, out: 1.2, weak: 5 },
   },
   /** 两个对手配合包夹：亮灯多久再扑、最后多久锁住车速不再跟你、两次隔多久，让他俩互撞给多少。 */
   pincer: { wind: 1, lock: 0.55, rest: 11, points: 1500, nitro: 25, thin: 0.2 },

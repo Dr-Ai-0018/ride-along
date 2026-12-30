@@ -78,7 +78,16 @@ export function Skid() {
     )
     mesh.frustumCulled = false
     mesh.renderOrder = 1
-    return { mesh, at, how, base: 0, next: 0, kind: -1, last: [null, null] as (null | Mark)[] }
+    return {
+      mesh,
+      at,
+      how,
+      base: 0,
+      next: 0,
+      kind: -1,
+      last: [null, null] as (null | Mark)[],
+      foes: new Map<number, (null | Mark)[]>(),
+    }
   }, [])
   useFrame(() => {
     const s = live.sim,
@@ -94,15 +103,16 @@ export function Skid() {
       g.at.needsUpdate = true
       g.base = s.s
       g.last = [null, null]
+      g.foes.clear()
     }
     ;(g.mesh.material as THREE.ShaderMaterial).uniforms.uAt!.value = s.s - g.base
     if (!on || kind !== g.kind) g.last = [null, null]
     g.kind = kind
-    if (!on) return
+    // 对手漂的时候也留胎印；雪里和水里就不画了。
+    for (const id of g.foes.keys())
+      if (!s.vehicles.some((o) => o.id === id && o.rival?.drift)) g.foes.delete(id)
     const a = g.at.array as Float32Array,
       h = g.how.array as Float32Array,
-      sin = Math.sin(rig.yaw),
-      cos = Math.cos(rig.yaw),
       now = U.time.value,
       dark =
         kind === RUBBER
@@ -112,25 +122,45 @@ export function Skid() {
             : Math.min(1, s.sky.wet * 1.1),
       wide = WIDTH * (kind === RUT ? 1.35 : 1) * (sliding ? 1.25 : 1),
       step = sliding ? 0.35 : 0.8
-    for (const i of [0, 1] as const) {
-      const k = i ? HALF : -HALF,
-        x = s.x + sin * REAR + cos * k,
-        z = s.s - g.base - cos * REAR + sin * k,
-        l = g.last[i]
-      if (l && z - l[1] < step) continue
-      const here: Mark = [x, z, l ? dark : 0, now] // 起头淡入，不会凭空冒出一截
-      if (l) {
-        const o = g.next * 4
-        for (const [j, [px, pz, pd, born]] of [l, here].entries())
-          for (const e of [0, 1]) {
-            a.set([px + (e ? wide : -wide), pz, pd, e ? 1 : -1], (o + j * 2 + e) * 4)
-            h.set([kind, born], (o + j * 2 + e) * 2)
-          }
-        g.next = (g.next + 1) % MAX
-        g.at.needsUpdate = g.how.needsUpdate = true
+    const lay = (
+      last: (null | Mark)[],
+      at: { x: number; s: number },
+      yaw: number,
+      kind: number,
+      dark: number,
+      wide: number,
+      step: number,
+    ) => {
+      const sin = Math.sin(yaw),
+        cos = Math.cos(yaw)
+      for (const i of [0, 1] as const) {
+        const k = i ? HALF : -HALF,
+          x = at.x + sin * REAR + cos * k,
+          z = at.s - g.base - cos * REAR + sin * k,
+          l = last[i]
+        if (l && z - l[1] < step) continue
+        const here: Mark = [x, z, l ? dark : 0, now] // 起头淡入，不会凭空冒出一截
+        if (l) {
+          const o = g.next * 4
+          for (const [j, [px, pz, pd, born]] of [l, here].entries())
+            for (const e of [0, 1]) {
+              a.set([px + (e ? wide : -wide), pz, pd, e ? 1 : -1], (o + j * 2 + e) * 4)
+              h.set([kind, born], (o + j * 2 + e) * 2)
+            }
+          g.next = (g.next + 1) % MAX
+          g.at.needsUpdate = g.how.needsUpdate = true
+        }
+        last[i] = here
       }
-      g.last[i] = here
     }
+    if (on) lay(g.last, s, rig.yaw, kind, dark, wide, step)
+    if (!snowy)
+      for (const o of s.vehicles) {
+        if (!o.rival?.drift || o.fly || Math.abs(o.s - s.s) > 140) continue
+        let last = g.foes.get(o.id)
+        if (!last) g.foes.set(o.id, (last = [null, null]))
+        lay(last, o, -o.rival.drift * 0.42, RUBBER, wet ? 0.5 : 0.85, WIDTH * 1.25, 0.6)
+      }
   })
   return <primitive object={g.mesh} />
 }

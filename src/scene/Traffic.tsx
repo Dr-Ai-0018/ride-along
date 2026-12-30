@@ -164,7 +164,7 @@ export function Traffic() {
         const e = 1 - Math.exp(-dt * 9),
           side = dt > 0 ? THREE.MathUtils.clamp((v.x - a.x) / dt, -9, 9) : 0,
           windup = !!r.move && r.move.wind > 0 && (r.move.kind === 'side' || r.move.kind === 'rear'),
-          swing = r.stun > 0 ? Math.sin(live.sim.time * 15) * 0.2 * Math.min(1, r.stun) : 0
+          swing = r.stun > 0 ? Math.sin(live.sim.time * 15) * 0.2 * Math.min(1, r.stun) : -r.drift * 0.42
         a.x = v.x
         a.yaw += (-side * 0.028 + swing - a.yaw) * e
         a.lean += ((windup && r.move!.dir ? r.move!.dir * 0.07 : side * 0.007) - a.lean) * e

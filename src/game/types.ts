@@ -65,6 +65,9 @@ export interface Rival {
   post: null | { side: number; lead: number }
   /** 被撞出去的横向速度。 */
   push: number
+  /** 正在漂，正负是往哪边拐；out 是出弯后还能提早喷几秒。 */
+  drift: number
+  out: number
   /** 装了脑子时它在想什么，见 brain.ts。 */ mind: Mind | null
 }
 /** 单个对手的招：别车、从后面顶、堵在前面急刹、有车挡着时贴住你不让变道。 */

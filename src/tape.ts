@@ -143,6 +143,7 @@ export function watch(sim: Sim, input: { steer: number; throttle: number; boost:
       r.hp,
       r.move?.kind ?? '',
       sim.team ?? '',
+      r.drift,
     ])
   }
   tape.count++
@@ -164,6 +165,9 @@ const SAFE = new Set([
 ])
 const SKIP = new Set(['honk', 'mark', 'shift', 'wreck'])
 export function jot(sim: Sim, e: GameEvent) {
+  // 到站和收车时连击才入账，那时已经不记走位了，单独留一份总分。
+  if (useTape.getState().on && tape.count && (e.type === 'bank' || e.type === 'dayEnd'))
+    tape.head = { ...tape.head, score: Math.round(sim.score) }
   if (!useTape.getState().on || SKIP.has(e.type) || tape.count >= MOST) return
   const row: Record<string, unknown> = { t: r1(sim.time) }
   for (const [k, v] of Object.entries(e)) if (SAFE.has(k)) row[k] = typeof v === 'number' ? r1(v) : v
@@ -188,7 +192,7 @@ export const reel = (version: string) => ({
   ...tape.head,
   columns: {
     me: 't day s x v nitro boosting steer throttle boost armor combo storm score',
-    foes: 't name state lead x v nitro boosting hp move team',
+    foes: 't name state lead x v nitro boosting hp move team drift',
     cars: 't kind lead x v',
   },
   who: [...tape.who.values()].map((f) => ({

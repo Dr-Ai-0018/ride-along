@@ -157,7 +157,10 @@ function clash(sim: Sim, o: Vehicle, r: Rival) {
     side = Math.abs(ds) < long - 0.9
   if (r.cool <= 0) {
     r.cool = 0.9
-    const his = o.v + Math.max(0, r.move?.wind ? 0 : r.move?.kind === 'side' ? C.lunge : 0) * C.side,
+    const his =
+        o.v +
+        Math.max(0, r.move?.wind ? 0 : r.move?.kind === 'side' ? C.lunge : 0) * C.side -
+        (r.drift ? C.slide.weak : 0),
       mine = sim.v + Math.max(0, sim.vx * dir) * C.side,
       diff = mine - his,
       braked = r.move?.kind === 'block' && r.move.wind <= 0 && ds > 0 && !side && !sim.boosting,

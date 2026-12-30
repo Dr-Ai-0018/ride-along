@@ -268,10 +268,12 @@ describe('高难度咬得更紧', () => {
   })
   it('追上以后，地狱比得更久，落后更远才算甩掉', () => {
     const { normal, extreme, hell } = DIFFICULTY
-    for (const k of ['race', 'gone', 'engine', 'gas'] as const) {
+    for (const k of ['race', 'gone', 'engine'] as const) {
       expect(extreme[k]).toBeGreaterThan(normal[k])
       expect(hell[k]).toBeGreaterThan(extreme[k])
     }
+    // 地狱白给的氮气少，差的靠漂移补
+    expect(hell.gas).toBeGreaterThan(normal.gas)
   })
 })
 

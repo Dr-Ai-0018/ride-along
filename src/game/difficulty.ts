@@ -29,6 +29,7 @@ export interface Rules {
   /** 追上你以后要比多远，米。 */ race: number
   /** 对手隔多久动一次手，按普通档的几成算。 */ itch: number
   /** 对手自己回氮气的快慢，按普通档的几倍算。 */ gas: number
+  /** 对手会漂移过急弯，漂着每秒攒多少氮气；0 是不会。 */ slide: number
   /** 对手喷着氮气也能撞飞小车，跟你一样。 */ ram: boolean
   /** 撞翻对手能多攒几格车况，超出上限的。 */ bonus: number
   /** 两次出招之间至少隔几秒，给你喘口气。 */ lull: number
@@ -57,6 +58,7 @@ const normal: Rules = {
   team: [],
   engine: 0,
   graze: 0,
+  slide: 0,
   ram: false,
   bonus: 0,
   lull: 0,
@@ -162,7 +164,8 @@ export const DIFFICULTY: Record<Difficulty, Rules> = {
     engine: 14,
     race: 2000,
     itch: 0.5,
-    gas: 3,
+    gas: 2,
+    slide: 20,
     graze: 1,
     ram: true,
     bonus: 1,
