@@ -3,7 +3,7 @@ import type { Sim } from './game/sim'
 import type { GameEvent } from './game/types'
 
 // 复盘记录：像行车记录仪，隔一会儿记一次你和对手的位置、车速、氮气，还有发生了什么。
-// 只留最近一把，只在这个页面里，关掉就没；不自动上传，也不记朋友的名字和用量。
+// 只留最近一把，只在这个页面里，关掉就没；点了上传才会发出去，也不记朋友的名字和用量。
 
 const EVERY = 0.1,
   /** 周围的车不用那么密，隔几次记一回。 */ CARS = 3,
@@ -207,14 +207,16 @@ export const reel = (version: string) => ({
   events: tape.events,
 })
 
+export const squeeze = (data: unknown) =>
+  new Response(new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream('gzip'))).blob()
+
 /** 存成一个压缩过的文件；浏览器不会压缩就存原样的。 */
 export async function exportTape(version: string) {
-  let blob = new Blob([JSON.stringify(reel(version))], { type: 'application/json' }),
-    end = '.json'
-  if (typeof CompressionStream !== 'undefined') {
-    blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob()
-    end += '.gz'
-  }
+  const small = typeof CompressionStream !== 'undefined',
+    blob = small
+      ? await squeeze(reel(version))
+      : new Blob([JSON.stringify(reel(version))], { type: 'application/json' }),
+    end = small ? '.json.gz' : '.json'
   const a = document.createElement('a'),
     d = new Date(),
     two = (n: number) => String(n).padStart(2, '0')

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { VERSION, report } from '../feedback'
 import { QUALITY, setQuality, usePerf } from '../perf'
 import { exportTape, setTape, taped, useTape } from '../tape'
+import { Send } from './Send'
 import { copy } from './copy'
+import { uploadUrl } from '../upload'
 import './say.css'
 
 export function QualityPick() {
@@ -19,7 +21,7 @@ export function QualityPick() {
   )
 }
 
-/** 写一句，连设备和帧率一起复制。要发出去的字全摆在下面，不自动上传。 */
+/** 写一句，连设备和帧率一起复制。要发出去的字全摆在下面，点了上传才发。 */
 export function Say({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null),
     [words, setWords] = useState(''),
@@ -59,7 +61,7 @@ export function Say({ onClose }: { onClose: () => void }) {
             ? '最近一把的走位、车速、氮气和对手的招，存成一个文件'
             : on
               ? '开着，下一把开始记，关掉页面就没了'
-              : '记下走位和对手的招，只留在本机，不上传'}
+              : '记下走位和对手的招，留在本机，点上传才发出去'}
         </span>
       </div>
       <pre>{text}</pre>
@@ -67,11 +69,18 @@ export function Say({ onClose }: { onClose: () => void }) {
         <button className="primary" onClick={() => void copy(text, box.current!).then(setDone)}>
           {done ? '复制好了' : '复制'}
         </button>
+        <Send key={words} className="quiet" label="上传" text={() => text} />
         <button className="quiet" onClick={() => box.current?.close()}>
           关闭
         </button>
         <span role="status">
-          {done === null ? '复制后粘到群里' : done ? '去群里粘贴' : '没复制成，长按上面的字自己选'}
+          {done === null
+            ? uploadUrl()
+              ? (taped() ? '上传会带上复盘，' : '点上传发给我们，') + '或者复制后粘到群里'
+              : '复制后粘到群里'
+            : done
+              ? '去群里粘贴'
+              : '没复制成，长按上面的字自己选'}
         </span>
       </div>
     </dialog>

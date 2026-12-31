@@ -24,6 +24,9 @@ import { FEATS } from '../game/feats'
 import { Medal } from './Medals'
 import { Records } from './Records'
 import { RunHud } from './RunHud'
+import { report } from '../feedback'
+import { taped } from '../tape'
+import { Send } from './Send'
 import { copy } from './copy'
 import { QualityPick, Say } from './Say'
 import { Ahead } from './Stop'
@@ -243,6 +246,7 @@ function Over({ say }: { say: () => void }) {
         <button className="quiet" onClick={() => void copy(brag(r, road)).then(setCopied)}>
           {copied === null ? '复制战绩' : copied ? '复制好了，去群里晒' : '没复制成，截图吧'}
         </button>
+        {taped() && <Send className="quiet" label="上传这把" text={() => report('')} />}
         <button className="quiet" onClick={say}>
           反馈
         </button>
