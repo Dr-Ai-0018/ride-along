@@ -9,19 +9,33 @@ import { node } from './node'
 // 考场：写好的对手和练出来的脑子跑同样的路、同样的机器人，排成一张表。
 // node dist-train/exam.mjs 脑子.json [每边几局] [几个进程] [JSON 设置]
 
-type Sheet = { who: string; games: number; stats: number[]; near: number; far: number; time: number }
+type Sheet = {
+  who: string
+  games: number
+  stats: number[]
+  parts: number[]
+  place: number[]
+  time: number
+}
 type Job = { who: string; file: BrainFile | null; cfg: Config; from: number; to: number }
 
 function sit({ who, file, cfg, from, to }: Job): Sheet {
   const out = new Float32Array(GIVES),
-    sheet: Sheet = { who, games: 0, stats: STATS.map(() => 0), near: 0, far: 0, time: 0 }
+    sheet: Sheet = {
+      who,
+      games: 0,
+      stats: STATS.map(() => 0),
+      parts: PARTS.map(() => 0),
+      place: [0, 0, 0],
+      time: 0,
+    }
   for (let i = from; i < to; i++) {
     const road = new Road({ ...cfg, player: 'bot' }, i, file ? netBrain(file) : null),
       r = road.whole(out)
     sheet.games++
     r.stats.forEach((v, k) => (sheet.stats[k]! += v))
-    sheet.near += r.parts[PARTS.indexOf('near')]!
-    sheet.far += r.parts[PARTS.indexOf('far')]!
+    r.parts.forEach((v, k) => (sheet.parts[k]! += v))
+    r.place.forEach((v, k) => (sheet.place[k]! += v))
     sheet.time += r.time
   }
   return sheet
@@ -63,8 +77,12 @@ async function main() {
     ['玩家平均开了几公里', (s) => (s.stats[0]! / s.games).toFixed(2)],
     ['玩家平均开完几段', (s) => (s.stats[1]! / s.games).toFixed(2)],
     ['玩家通关率', (s) => pct(s.stats[2]! / s.games)],
-    ['对手贴在 25 米内的时间', (s) => pct(s.near / s.time)],
-    ['对手落后 40 米以上的时间', (s) => pct(s.far / s.time)],
+    ['对手贴在 25 米内的时间', (s) => pct(part(s, 'near') / s.time)],
+    ['对手落后 40 米以上的时间', (s) => pct(part(s, 'far') / s.time)],
+    ['对手在玩家前面的时间', (s) => pct(s.place[0]! / s.time)],
+    ['对手和玩家并排的时间', (s) => pct(s.place[1]! / s.time)],
+    ['对手在玩家后面的时间', (s) => pct(s.place[2]! / s.time)],
+    ['没撞翻的，冲线时对手赢', (s) => pct(part(s, 'win') / (part(s, 'win') + part(s, 'lose')))],
     ['每公里出招', (s) => (s.stats[8]! / s.stats[0]!).toFixed(2)],
     ['每公里撞掉玩家几格', (s) => (s.stats[4]! / s.stats[0]!).toFixed(2)],
     ['每公里玩家自己撞几次', (s) => (s.stats[5]! / s.stats[0]!).toFixed(2)],
@@ -78,14 +96,15 @@ async function main() {
         who,
         games: a.games + b.games,
         stats: a.stats.map((v, i) => v + b.stats[i]!),
-        near: a.near + b.near,
-        far: a.far + b.far,
+        parts: a.parts.map((v, i) => v + b.parts[i]!),
+        place: a.place.map((v, i) => v + b.place[i]!),
         time: a.time + b.time,
       })),
   )
   console.log(`| ${cfg.level} | ${whos.join(' | ')} |\n|---|${whos.map(() => '---|').join('')}`)
   for (const [name, f] of rows) console.log(`| ${name} | ${by.map(f).join(' | ')} |`)
 }
+const part = (s: Sheet, name: string) => s.parts[PARTS.indexOf(name)]!
 const pct = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : '-')
 
 if (node.send)

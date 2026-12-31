@@ -18,6 +18,8 @@ export interface Config {
   /** 从哪一段开始，每局在 0 到这个数之间随机。 */ from: number
   seed: number
 }
+/** 前后差这么多米以内算并排。 */
+const BESIDE = 9
 export const DEFAULTS: Config = {
   level: 'hell',
   player: 'bot',
@@ -263,21 +265,27 @@ export class Road {
       out.set(e, g + 1)
     }
   }
-  /** 从头开到这局完，给考场用：成绩、PARTS 合计、有对手在比的秒数（两个一起算两份）。 */
+  /** 从头开到这局完，给考场用：成绩、PARTS 合计、有对手在比的秒数（两个一起算两份），还有他在玩家前面、并排、后面各多少秒。 */
   whole(out: Float32Array) {
     const parts = PARTS.map(() => 0)
+    const place = [0, 0, 0]
     let time = 0
     while (!this.over) {
       this.seat()
       out.fill(0)
-      time += this.slot.filter(Boolean).length / 60
+      for (const o of this.slot) {
+        if (!o) continue
+        const lead = o.s - this.sim.s
+        time += 1 / 60
+        place[lead > BESIDE ? 0 : lead < -BESIDE ? 2 : 1]! += 1 / 60
+      }
       this.tick(out, 0)
       for (let i = 0; i < SLOTS; i++)
         PARTS.forEach((_, k) => (parts[k]! += out[i * SLOT + SEES.length + 2 + k]!))
       this.slot = this.slot.map((o) => (o && !o.fly && o.rival!.state === 'race' ? o : null))
     }
     const n = parts.map((v, k) => (k < 2 ? v / 10 : v)) // near、far 换成秒
-    return { stats: Array.from(this.ended.shift()!), parts: n, time }
+    return { stats: Array.from(this.ended.shift()!), parts: n, time, place }
   }
   private skip() {
     while (!this.racing) {
