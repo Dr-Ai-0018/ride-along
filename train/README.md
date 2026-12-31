@@ -8,7 +8,7 @@
 pnpm install
 pnpm build:train            # 出 dist-train/serve.mjs 和 exam.mjs
 python train/ride.py 4      # 开 4 个进程乱跑一遍，看通不通、一秒能做多少次决定
-node dist-train/exam.mjs random-brain.json 200 8   # 和现在的对手考同一批路，每边 200 局，8 个进程
+node dist-train/exam.mjs random-brain.json 200 8   # 和手写的对手考同一批路，每边 200 局，8 个进程
 ```
 
 改了 `src/game` 里的规则要重新 `pnpm build:train`。Windows 上如果 pnpm 报“不受信任的装入点”，安装时加 `--config.node-linker=hoisted`。

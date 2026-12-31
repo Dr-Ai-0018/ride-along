@@ -1,5 +1,6 @@
 import { useRecords } from './records'
-import { checkBrain, netBrain, type BrainFile } from './game/brain'
+import { checkBrain, netBrain, type Brain, type BrainFile } from './game/brain'
+import hellBrain from './game/hell-brain.json'
 import { DIFFICULTY, ROMP, isDifficulty, levelOf, type Difficulty } from './game/difficulty'
 import {
   placement,
@@ -543,7 +544,7 @@ function enterDay(o: Offer | null) {
   live.sim.rules = rulesOf(get().road)
   live.sim.ease = get().ease
   live.sim.tyre = trying()
-  live.sim.brain = brained() ? netBrain(get().brain!) : null
+  live.sim.brain = brained() ? netBrain(get().brain!) : ownBrain()
   live.sim.setPassengers(next)
   if (phase === 'pick') {
     live.sim.fresh()
@@ -610,7 +611,7 @@ function finish(reason: Result['reason']) {
     last = same?.score ?? null,
     previous = bestAt(playing(), runs)
   const { rank, record, improvements } = placement(run, runs, previous, c.far),
-    trial = s.tyre || s.rules.free || !!s.brain // 试车版、无限氮气和换了脑子的对手不进里程册，也不算成就
+    trial = s.tyre || s.rules.free || (!!s.brain && !s.brain.own) // 试车版、无限氮气和自己换了脑子的对手不进里程册，也不算成就
   if (!trial) add(run)
   const { saved, medals: after } = useRecords.getState(),
     best = trial ? previous : Math.max(previous, kept)
@@ -737,6 +738,9 @@ export const setTyre = (tyre: boolean) => {
 }
 /** 换了脑子的对手只在自由行驶、对手会撞人的难度里用。 */
 const brained = () => get().road === 'free' && !!get().brain && !DIFFICULTY[get().level].tame
+/** 地狱自带一份练好的脑子，别的难度用 rival.ts 里写好的。 */
+const ownBrain = (): Brain | null =>
+  get().road === 'free' && get().level === 'hell' ? { ...netBrain(hellBrain as BrainFile), own: true } : null
 /** 装一份练好的脑子，下一把生效；文件不对就返回哪里不对。 */
 export function installBrain(text: string): string | null {
   let f: BrainFile

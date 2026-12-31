@@ -31,6 +31,7 @@ export interface Mind {
 export interface Brain {
   /** 隔几秒想一次。 */ every: number
   /** 写在复盘和反馈里，好分清是哪一份。 */ name?: string
+  /** 游戏自带的，照常记成绩；自己装的不记。 */ own?: boolean
   choose(sim: Sim, o: Vehicle): [act: number, gas: number]
 }
 

@@ -75,7 +75,7 @@ const make = (inputs, outputs) => ({
   await until("g.phase==='pick'&&g.offers.length===3")
   await p.keyboard.press('1')
   await until("g.phase==='run'")
-  ok('这一把用上了', await g('!!s.brain'))
+  ok('这一把用上了', await g('!!s.brain && !s.brain.own'))
   // 开到有对手咬上来，看它真的在想
   let thinking = false
   for (let n = 0; n < 160 && !thinking; n++) {

@@ -106,7 +106,7 @@ export function BrainPick() {
           ? `没装上：${wrong}`
           : brain
             ? `${brain.name || '没起名的脑子'}，下一把生效，不记成绩${DIFFICULTY[level].tame ? '。这个难度的对手不撞人，用不上' : ''}`
-            : '从文件装，下一把生效，不记成绩'}
+            : '从文件装，下一把生效，不记成绩。自带的照常记'}
       </span>
     </div>
   )
