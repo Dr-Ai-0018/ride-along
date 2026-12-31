@@ -30,6 +30,7 @@ export interface Mind {
 }
 export interface Brain {
   /** 隔几秒想一次。 */ every: number
+  /** 写在复盘和反馈里，好分清是哪一份。 */ name?: string
   choose(sim: Sim, o: Vehicle): [act: number, gas: number]
 }
 
@@ -195,6 +196,7 @@ export function netBrain(f: BrainFile): Brain {
     }
   return {
     every: 0.1,
+    name: String(f.name ?? '').slice(0, 40) || '没起名',
     choose(sim, o) {
       const y = forward(f, look(sim, o))
       return [pick(y.slice(0, ACTS.length), sim.luck), pick(y.slice(ACTS.length), sim.luck)]

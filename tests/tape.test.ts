@@ -58,3 +58,13 @@ it('到站时入账的连击也算进总分', () => {
   expect(file.score).toBeGreaterThan(4000)
   setTape(false)
 })
+it('装了脑子就记下名字', () => {
+  setTape(true)
+  rewind()
+  const s = new Sim(demoUsage(), 5)
+  s.brain = { every: 1, name: '试试', choose: () => [0, 0] }
+  s.setPassengers([])
+  s.startDay(0)
+  watch(s, { steer: 0, throttle: 1, boost: false })
+  expect(reel('测试')).toMatchObject({ brain: true, brainName: '试试' })
+})

@@ -82,6 +82,7 @@ export function watch(sim: Sim, input: { steer: number; throttle: number; boost:
       gearbox: sim.gearbox,
       tyre: sim.tyre,
       brain: !!sim.brain,
+      brainName: sim.brain?.name ?? null,
       ease: sim.ease,
       autoGas: sim.autoGas,
       weather: sim.weatherPick,
